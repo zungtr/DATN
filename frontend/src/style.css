@@ -1,0 +1,45 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Be Vietnam Pro', ui-sans-serif, system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
+
+  /* Đỏ chủ đạo theo nhận diện của trường */
+  --color-brand-50: #fdf1f2;
+  --color-brand-100: #fbe1e4;
+  --color-brand-200: #f5c2c8;
+  --color-brand-500: #c42535;
+  --color-brand-600: #a51d2d;
+  --color-brand-700: #8a1825;
+  --color-brand-800: #6f141e;
+
+  /* Nền tiêu đề bảng (xanh nhạt như cổng thông tin của trường) */
+  --color-head: #e2ecfb;
+  --color-head-line: #c9d8f0;
+  --color-link: #1859c9;
+}
+
+html,
+body {
+  background: #ffffff;
+  color: #1f2937;
+}
+
+/* Con trỏ hình bàn tay cho mọi thứ bấm được (Tailwind v4 mặc định để nút là mũi tên thường) */
+button:not(:disabled),
+a[href],
+select,
+label:has(input[type='radio']),
+input[type='radio'],
+input[type='checkbox'] {
+  cursor: pointer;
+}
+/* Nút đang bị khóa thì hiện biểu tượng "không được bấm" */
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* Thanh cuộn mảnh trong popup và lịch tuần (màu đậm hơn một chút để dễ nhìn thấy) */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 #f1f5f9;
+}

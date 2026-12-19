@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BẢNG MÀU CỦA APP -->
+<resources>
+    <color name="red">#C8102E</color>          <!-- đỏ chủ đạo của trường -->
+    <color name="red_light">#FDECEE</color>    <!-- nền đỏ nhạt -->
+    <color name="page_bg">#F3F5F9</color>      <!-- nền xám rất nhạt của các trang -->
+    <color name="white">#FFFFFF</color>
+    <color name="text_main">#1F2937</color>    <!-- chữ chính: gần đen -->
+    <color name="text_grey">#6B7280</color>    <!-- chữ phụ: xám -->
+    <color name="line">#E5E7EB</color>         <!-- đường kẻ, viền -->
+    <color name="orange">#F08A24</color>       <!-- "Hôm nay không có lịch học" -->
+    <color name="green">#16A34A</color>        <!-- có mặt, đã điểm danh xong -->
+    <color name="yellow">#FDE047</color>       <!-- nền ô đã điểm danh xong, nền chữ late -->
+    <color name="amber">#EAB308</color>        <!-- vắng có phép -->
+    <color name="blue">#2563EB</color>         <!-- đã check-in, chờ check-out -->
+    <color name="blue_light">#E8F0FE</color>
+    <color name="dark">#1F2937</color>         <!-- vòng tròn ngày đang chọn -->
+</resources>

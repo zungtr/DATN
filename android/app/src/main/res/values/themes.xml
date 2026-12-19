@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GIAO DIỆN CHUNG CỦA APP (theme): dựa trên Material 3, không có thanh tiêu đề mặc định -->
+<resources>
+    <style name="Theme.HUSTAttend" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/red</item>          <!-- màu nút bấm, ô nhập đang chọn -->
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/red</item>
+        <item name="android:windowBackground">@color/page_bg</item>
+        <item name="android:textColor">@color/text_main</item>
+    </style>
+</resources>

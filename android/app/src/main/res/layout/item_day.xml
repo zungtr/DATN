@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  1 Ô NGÀY trên lịch (dùng cho dải 7 ngày ở trang chủ và lịch tháng ở màn hình thời khóa biểu).
+  Chiều rộng 0dp + layout_weight="1": 7 ô chia đều chiều ngang.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp">
+
+    <!-- Thứ: T2, T3, ... CN (lịch tháng không dùng nên ẩn đi) -->
+    <TextView
+        android:id="@+id/day_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+    <!-- Số ngày, ngày đang chọn có nền tròn màu đen -->
+    <TextView
+        android:id="@+id/day_number"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
+        android:gravity="center"
+        android:textSize="16sp" />
+
+    <!-- Chấm đỏ: ngày này có lịch học -->
+    <View
+        android:id="@+id/day_dot"
+        android:layout_width="6dp"
+        android:layout_height="6dp"
+        android:layout_marginTop="3dp"
+        android:background="@drawable/bg_dot" />
+</LinearLayout>

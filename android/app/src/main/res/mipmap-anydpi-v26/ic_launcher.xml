@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BIỂU TƯỢNG APP: nền trắng, ở giữa là logo trường -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/white" />
+    <foreground>
+        <inset
+            android:drawable="@drawable/logo"
+            android:insetBottom="24%"
+            android:insetLeft="30%"
+            android:insetRight="30%"
+            android:insetTop="24%" />
+    </foreground>
+</adaptive-icon>

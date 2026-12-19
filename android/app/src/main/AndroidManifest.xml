@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  KHAI BÁO VỚI ANDROID: app cần những quyền gì, có những màn hình (Activity) nào, màn hình nào mở đầu tiên.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Gọi API của backend qua mạng -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Chụp khuôn mặt -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Lấy vị trí GPS (phải xin cả 2 quyền, người dùng chọn "chính xác" thì mới có FINE) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Hiện thông báo điểm danh (Android 13 trở lên phải xin quyền này) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Hẹn giờ thông báo đúng lúc mở check-in / check-out -->
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+
+    <!-- App vẫn cài được trên máy không có camera (để xem thời khóa biểu) -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
+    <!--
+      android:name=".App"                 lớp App chạy đầu tiên khi mở app (App.kt)
+      android:usesCleartextTraffic="true" cho phép gọi http:// (backend chạy thử trên máy tính chưa có https)
+    -->
+    <application
+        android:name=".App"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="HUSTAttend"
+        android:theme="@style/Theme.HUSTAttend"
+        android:usesCleartextTraffic="true">
+
+        <!-- Màn hình đăng nhập: là màn hình mở đầu tiên khi bấm vào biểu tượng app (LAUNCHER) -->
+        <activity
+            android:name=".LoginActivity"
+            android:exported="true"
+            android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity android:name=".MainActivity" android:screenOrientation="portrait" />
+        <activity android:name=".TimetableActivity" android:screenOrientation="portrait" />
+        <activity android:name=".ClassDetailActivity" android:screenOrientation="portrait" />
+        <activity android:name=".LessonActivity" android:screenOrientation="portrait" />
+        <activity android:name=".LeaveActivity" android:screenOrientation="portrait" />
+        <activity android:name=".ProfileActivity" android:screenOrientation="portrait" />
+        <activity android:name=".AttendanceActivity" android:screenOrientation="portrait" />
+
+        <!-- Nhận báo thức đã hẹn giờ rồi hiện thông báo điểm danh (Notifications.kt) -->
+        <receiver
+            android:name=".AlarmReceiver"
+            android:exported="false" />
+
+        <!-- Màn hình quét QR của thư viện ZXing: khóa màn hình dọc cho giống các màn hình khác -->
+        <activity
+            android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            android:screenOrientation="portrait"
+            tools:replace="screenOrientation" />
+    </application>
+</manifest>

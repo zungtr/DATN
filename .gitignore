@@ -1,0 +1,18 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Cấu hình riêng của từng máy (có mật khẩu database, khóa bí mật)
+.env
+
+# Node / Vite
+node_modules/
+dist/
+
+# Ảnh thật của sinh viên là dữ liệu cá nhân, không đưa lên git
+image/students/*
+image/evidence/*
+!image/students/.gitkeep
+!image/evidence/.gitkeep

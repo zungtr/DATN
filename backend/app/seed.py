@@ -22,6 +22,7 @@ from app.database import Base, SessionLocal, engine
 from app.lesson_utils import get_checkin_status, get_lesson_date, get_lesson_end, get_lesson_start, get_now
 from app.models import Attendance, ClassSchedule, Classroom, Course, Enrollment, Instructor, Student, Term, User
 from app.security import hash_password
+from app.build_face_vectors import main as build_face_vectors
 
 # Cố định "hạt giống" ngẫu nhiên để mỗi lần chạy đều ra cùng 1 bộ dữ liệu
 random.seed(2026)
@@ -68,70 +69,77 @@ INSTRUCTORS = [
     },
 ]
 
-UNIT = "Trường Điện - Điện tử"
+UNIT_SEEE = "Trường Điện - Điện tử"
+UNIT_SOICT = "Trường Công nghệ thông tin và Truyền thông"
 PROGRAM = "Kỹ sư chính quy"
 MAJOR_DTVT = "Kỹ thuật Điện tử - Viễn thông"
 MAJOR_KTMT = "Kỹ thuật Máy tính"
+
+# Ánh xạ ngành học -> đơn vị đào tạo (thêm ngành mới chỉ cần thêm 1 dòng ở đây)
+MAJOR_TO_UNIT = {
+    MAJOR_DTVT: UNIT_SEEE,
+    MAJOR_KTMT: UNIT_SOICT,
+}
 
 STUDENTS = [
     {
         "student_code": "20210012", "full_name": "Nguyễn Văn An", "gender": "Nam",
         "date_of_birth": date(2003, 3, 15), "citizen_id": "001203001234", "phone": "0912000001",
-        "school_email": "an.nv210012@sis.example.edu.vn", "personal_email": "nguyenvanan2003@example.com",
+        "school_email": "an.nv210012@sis.hust.edu.vn", "personal_email": "nguyenvanan2003@example.com",
         "major": MAJOR_DTVT, "training_class": "ĐTVT.01-K66", "cohort": "K66",
     },
     {
         "student_code": "20210087", "full_name": "Trần Thị Bình", "gender": "Nữ",
         "date_of_birth": date(2003, 7, 22), "citizen_id": "001303005678", "phone": "0912000002",
-        "school_email": "binh.tt210087@sis.example.edu.vn", "personal_email": "tranthibinh@example.com",
+        "school_email": "binh.tt210087@sis.hust.edu.vn", "personal_email": "tranthibinh@example.com",
         "major": MAJOR_DTVT, "training_class": "ĐTVT.01-K66", "cohort": "K66",
     },
     {
         "student_code": "20210145", "full_name": "Lê Hoàng Cường", "gender": "Nam",
         "date_of_birth": date(2003, 11, 2), "citizen_id": "001203009012", "phone": "0912000003",
-        "school_email": "cuong.lh210145@sis.example.edu.vn", "personal_email": None,
+        "school_email": "cuong.lh210145@sis.hust.edu.vn", "personal_email": None,
         "major": MAJOR_KTMT, "training_class": "KTMT.01-K66", "cohort": "K66",
     },
     {
         "student_code": "20220031", "full_name": "Phạm Thu Dung", "gender": "Nữ",
         "date_of_birth": date(2004, 1, 19), "citizen_id": "001304003456", "phone": "0912000004",
-        "school_email": "dung.pt220031@sis.example.edu.vn", "personal_email": "phamthudung@example.com",
+        "school_email": "dung.pt220031@sis.hust.edu.vn", "personal_email": "phamthudung@example.com",
         "major": MAJOR_DTVT, "training_class": "ĐTVT.02-K67", "cohort": "K67",
     },
     {
         "student_code": "20220056", "full_name": "Hoàng Minh Đức", "gender": "Nam",
         "date_of_birth": date(2004, 5, 8), "citizen_id": "001204007890", "phone": "0912000005",
-        "school_email": "duc.hm220056@sis.example.edu.vn", "personal_email": "hoangminhduc@example.com",
+        "school_email": "duc.hm220056@sis.hust.edu.vn", "personal_email": "hoangminhduc@example.com",
         "major": MAJOR_DTVT, "training_class": "ĐTVT.02-K67", "cohort": "K67",
     },
     {
         "student_code": "20220103", "full_name": "Vũ Ngọc Hà", "gender": "Nữ",
         "date_of_birth": date(2004, 9, 30), "citizen_id": "001304002468", "phone": "0912000006",
-        "school_email": "ha.vn220103@sis.example.edu.vn", "personal_email": None,
+        "school_email": "ha.vn220103@sis.hust.edu.vn", "personal_email": None,
         "major": MAJOR_KTMT, "training_class": "KTMT.02-K67", "cohort": "K67",
     },
     {
         "student_code": "20220178", "full_name": "Đặng Quang Huy", "gender": "Nam",
         "date_of_birth": date(2004, 12, 11), "citizen_id": "001204001357", "phone": "0912000007",
-        "school_email": "huy.dq220178@sis.example.edu.vn", "personal_email": "dangquanghuy@example.com",
+        "school_email": "huy.dq220178@sis.hust.edu.vn", "personal_email": "dangquanghuy@example.com",
         "major": MAJOR_DTVT, "training_class": "ĐTVT.05-K67", "cohort": "K67",
     },
     {
         "student_code": "20230024", "full_name": "Bùi Thanh Lan", "gender": "Nữ",
         "date_of_birth": date(2005, 2, 27), "citizen_id": "001305008642", "phone": "0912000008",
-        "school_email": "lan.bt230024@sis.example.edu.vn", "personal_email": "buithanhlan@example.com",
+        "school_email": "lan.bt230024@sis.hust.edu.vn", "personal_email": "buithanhlan@example.com",
         "major": MAJOR_DTVT, "training_class": "ĐTVT.03-K68", "cohort": "K68",
     },
     {
         "student_code": "20230091", "full_name": "Đỗ Tuấn Minh", "gender": "Nam",
         "date_of_birth": date(2005, 6, 14), "citizen_id": "001205009753", "phone": "0912000009",
-        "school_email": "minh.dt230091@sis.example.edu.vn", "personal_email": None,
+        "school_email": "minh.dt230091@sis.hust.edu.vn", "personal_email": None,
         "major": MAJOR_DTVT, "training_class": "ĐTVT.03-K68", "cohort": "K68",
     },
     {
         "student_code": "20230150", "full_name": "Ngô Phương Thảo", "gender": "Nữ",
         "date_of_birth": date(2005, 10, 5), "citizen_id": "001305006420", "phone": "0912000010",
-        "school_email": "thao.np230150@sis.example.edu.vn", "personal_email": "ngophuongthao@example.com",
+        "school_email": "thao.np230150@sis.hust.edu.vn", "personal_email": "ngophuongthao@example.com",
         "major": MAJOR_KTMT, "training_class": "KTMT.03-K68", "cohort": "K68",
     },
 ]
@@ -241,7 +249,7 @@ def add_students(db):
             phone=info["phone"],
             school_email=info["school_email"],
             personal_email=info["personal_email"],
-            training_unit=UNIT,
+            training_unit=MAJOR_TO_UNIT[info["major"]],
             education_program=PROGRAM,
             major=info["major"],
             training_class=info["training_class"],
@@ -373,6 +381,7 @@ def main():
             total_attendances += add_attendances(db, terms[term_code], schedule, class_students, rooms[room_code])
 
         db.commit()
+        
     finally:
         db.close()
 
@@ -387,7 +396,7 @@ def main():
     print("\nTài khoản app Android: tên đăng nhập = MSSV, mật khẩu = số CCCD, vd 20210012 / 001203001234")
     print("\nẢnh sinh viên: đặt vào thư mục", IMAGE_DIR / "students", "với tên <MSSV>.jpg, vd 20210012.jpg")
     print("Sau đó chạy:  python -m app.build_face_vectors   để tính vector khuôn mặt gốc cho app Android")
-
+    build_face_vectors()
 
 if __name__ == "__main__":
     main()

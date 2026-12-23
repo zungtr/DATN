@@ -126,8 +126,23 @@ fun lessonTimeText(weekday: Int, startTime: String, endTime: String): String {
 // =====================================================================
 // 3. TRẠNG THÁI ĐIỂM DANH
 // =====================================================================
+// Trạng thái hiển thị thực tế trên app:
+// Nếu đã quá giờ check-in mà sinh viên không check-in (và chưa xin nghỉ) thì hiện luôn là vắng không phép.
+fun effectiveStatus(lesson: Lesson, now: Long = Clock.now()): String? {
+    if (lesson.status == "CHECKED_IN" && lesson.checkOutTime == null && now > lesson.checkoutCloseAt) {
+        return "ABSENT"
+    }
+    if (lesson.status != null) {
+        return lesson.status
+    }
+    if (lesson.checkInTime == null && now > lesson.checkinCloseAt) {
+        return "ABSENT"
+    }
+    return null
+}
+
 fun statusText(status: String?): String {
-    if (status == "PRESENT") return "✓ Có mặt"
+    if (status == "PRESENT") return "✓ Đúng giờ"
     if (status == "LATE") return "late"
     if (status == "ABSENT") return "✗ Vắng không phép"
     if (status == "EXCUSED") return "● Vắng có phép"
@@ -194,15 +209,17 @@ fun setupTopBar(activity: Activity, title: String) {
 
 /**
  * Thanh điều hướng dưới đáy (view_bottom_bar.xml).
- * current: mục đang mở ("home", "timetable" hoặc "profile"), được tô màu đỏ.
+ * current: mục đang mở ("home", "timetable", "classes" hoặc "profile"), được tô màu đỏ.
  */
 fun setupBottomBar(activity: Activity, current: String) {
     val home = activity.findViewById<TextView>(R.id.nav_home)
     val timetable = activity.findViewById<TextView>(R.id.nav_timetable)
+    val classes = activity.findViewById<TextView>(R.id.nav_classes)
     val profile = activity.findViewById<TextView>(R.id.nav_profile)
 
     colorBottomBarItem(home, current == "home")
     colorBottomBarItem(timetable, current == "timetable")
+    colorBottomBarItem(classes, current == "classes")
     colorBottomBarItem(profile, current == "profile")
 
     home.setOnClickListener {
@@ -215,7 +232,22 @@ fun setupBottomBar(activity: Activity, current: String) {
     }
     timetable.setOnClickListener {
         if (current != "timetable") {
-            activity.startActivity(Intent(activity, TimetableActivity::class.java))
+            if (activity is TimetableActivity) {
+                activity.showTab("calendar")
+            } else {
+                activity.startActivity(Intent(activity, TimetableActivity::class.java))
+            }
+        }
+    }
+    classes.setOnClickListener {
+        if (current != "classes") {
+            if (activity is TimetableActivity) {
+                activity.showTab("classes")
+            } else {
+                val intent = Intent(activity, TimetableActivity::class.java)
+                intent.putExtra("tab", "classes")
+                activity.startActivity(intent)
+            }
         }
     }
     profile.setOnClickListener {
@@ -250,7 +282,7 @@ fun addLessonCard(activity: Activity, container: LinearLayout, lesson: Lesson) {
         lessonTimeText(lesson.lessonDate.dayOfWeek.value, lesson.startTime, lesson.endTime)
     card.findViewById<TextView>(R.id.lesson_week).text = "Tuần " + lesson.week
     card.findViewById<TextView>(R.id.lesson_instructor).text = "Giảng viên: " + lesson.instructorName
-    showStatus(card.findViewById(R.id.lesson_status), lesson.status)
+    showStatus(card.findViewById(R.id.lesson_status), effectiveStatus(lesson))
 
     card.setOnClickListener {
         openLesson(activity, lesson)
@@ -318,6 +350,7 @@ fun addInfoRow(activity: Activity, container: ViewGroup, label: String, value: S
  */
 fun showError(activity: Activity, error: Exception) {
     if (error is ApiException && error.code == 401 && Api.isLoggedIn()) {
+        cancelAllAlarms(activity)
         Api.logout()
         Toast.makeText(activity, error.message, Toast.LENGTH_LONG).show()
         val intent = Intent(activity, LoginActivity::class.java)

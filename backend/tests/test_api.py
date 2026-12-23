@@ -65,31 +65,34 @@ def test_timetable_counts(client, data):
     last_week = lessons[data.last_week.isoformat()]
     assert last_week["counts"]["present"] == 1 and last_week["counts"]["absent"] == 2
 
-    # Buổi hôm nay chưa kết thúc: chưa ai điểm danh -> 3 sinh viên "chưa điểm danh"
-    assert lessons[data.today.isoformat()]["counts"]["not_yet"] == 3
+    # Buổi hôm nay đã qua giờ check-in: chưa ai check-in -> 3 sinh viên "vắng không phép"
+    assert lessons[data.today.isoformat()]["counts"]["absent"] == 3
+    assert lessons[data.today.isoformat()]["counts"]["not_yet"] == 0
 
 
 # ---------------- Chi tiết buổi học ----------------
 def test_checkin_and_checkout_status(client, data, db):
     """Kịch bản check-in / check-out:
-    - Check-in đúng giờ, chưa check-out, vẫn trong giờ check-out -> CHECKED_IN (đã check-in)
-    - Check-in muộn, chưa check-out                             -> LATE luôn
+    - Không check-in (sau khi hết giờ check-in)                  -> ABSENT ngay
+    - Check-in đúng giờ HOẶC muộn, chưa check-out (trong giờ)   -> CHECKED_IN (chưa hiện LATE/PRESENT)
+    - Check-in muộn và check-out hợp lệ                         -> LATE
     - Check-in nhưng hết giờ check-out vẫn không check-out      -> ABSENT
     - Giảng viên sửa tay                                        -> giữ nguyên trạng thái đã sửa
     """
     headers = login(client, "GV_A")
-    student_1, student_2 = data.students[0], data.students[1]
+    student_1, student_2, student_3 = data.students[0], data.students[1], data.students[2]
     start_today = datetime.combine(data.today, data.class_a.start_time, tzinfo=VN_TIMEZONE)
 
-    # Buổi hôm nay (đang trong khung giờ check-out)
+    # Buổi hôm nay (đã qua giờ check-in, đang trong khung giờ check-out)
     db.add(Attendance(
         class_code=data.class_a.class_code, student_id=student_1.id, lesson_date=data.today, status="PRESENT",
         check_in_time=start_today - timedelta(minutes=5), recorded_at=start_today - timedelta(minutes=5),
     ))
-    db.add(Attendance(
+    late_attendance = Attendance(
         class_code=data.class_a.class_code, student_id=student_2.id, lesson_date=data.today, status="LATE",
         check_in_time=start_today + timedelta(minutes=5), recorded_at=start_today + timedelta(minutes=5),
-    ))
+    )
+    db.add(late_attendance)
     # Buổi tuần trước (đã hết giờ check-out): sinh viên 2 check-in nhưng không check-out
     start_last_week = datetime.combine(data.last_week, data.class_a.start_time, tzinfo=VN_TIMEZONE)
     db.add(Attendance(
@@ -100,6 +103,16 @@ def test_checkin_and_checkout_status(client, data, db):
 
     today_detail = client.get(lesson_url(data.class_a, data.today), headers=headers).json()
     assert find_row(today_detail, student_1)["status"] == "CHECKED_IN"
+    assert find_row(today_detail, student_2)["status"] == "CHECKED_IN"
+    assert find_row(today_detail, student_3)["status"] == "ABSENT"
+    assert today_detail["counts"]["checked_in"] == 2
+    assert today_detail["counts"]["late"] == 0
+    assert today_detail["counts"]["absent"] == 1
+
+    # Sinh viên 2 check-out hợp lệ -> chốt trạng thái LATE
+    late_attendance.check_out_time = get_now()
+    db.commit()
+    today_detail = client.get(lesson_url(data.class_a, data.today), headers=headers).json()
     assert find_row(today_detail, student_2)["status"] == "LATE"
     assert today_detail["counts"]["checked_in"] == 1 and today_detail["counts"]["late"] == 1
 
@@ -245,7 +258,8 @@ def test_edit_only_after_checkout_finished(client, data, db):
     detail = client.get(lesson_url(data.class_a, data.today), headers=headers).json()
     assert detail["can_edit"] is False
     assert find_row(detail, data.students[0])["status"] == "CHECKED_IN"
-    assert detail["counts"]["checked_in"] == 1 and detail["counts"]["absent"] == 0 and detail["counts"]["not_yet"] == 2
+    # Sinh viên 2 và 3 đã quá giờ check-in mà không check-in -> tính ABSENT luôn (không còn not_yet)
+    assert detail["counts"]["checked_in"] == 1 and detail["counts"]["absent"] == 2 and detail["counts"]["not_yet"] == 0
     assert client.put(edit_url, json=change, headers=headers).status_code == 400
 
     # Buổi tuần trước đã quá khung giờ check-out -> hết thời gian check-out -> được sửa, sinh viên chưa đủ bước thành vắng

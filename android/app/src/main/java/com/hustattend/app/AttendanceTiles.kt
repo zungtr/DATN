@@ -79,11 +79,14 @@ fun getTileNote(lesson: Lesson?, mode: String, now: Long): String {
         if (now <= lesson.checkinCloseAt) {
             return "Đang mở đến " + formatTime(lesson.checkinCloseAt)
         }
-        return "Đã đóng"
+        return "Không thực hiện"
     }
 
     if (lesson.checkOutTime != null) {
         return "Đã check-out " + formatTime(lesson.checkOutTime)
+    }
+    if (now > lesson.checkinCloseAt && lesson.checkInTime == null) {
+        return "Không thực hiện"
     }
     if (now < lesson.checkoutOpenAt) {
         return "Mở lúc " + formatTime(lesson.checkoutOpenAt)
@@ -94,7 +97,7 @@ fun getTileNote(lesson: Lesson?, mode: String, now: Long): String {
         }
         return "Đang mở đến " + formatTime(lesson.checkoutCloseAt)
     }
-    return "Đã đóng"
+    return "Không thực hiện"
 }
 
 // Cập nhật cả 2 ô theo giờ hiện tại. lesson = null: không có buổi học.
@@ -188,99 +191,21 @@ fun onTileClick(activity: Activity, lesson: Lesson?, mode: String) {
 }
 
 // =====================================================================
-// TRẠNG THÁI CỦA BUỔI HỌC SẮP TỚI (trang chủ)
+// TIÊU ĐỀ BUỔI HỌC Ở TRANG CHỦ (chỉ theo đúng mốc thời gian)
 // =====================================================================
-/*
- * Dòng thời gian của 1 buổi học (vd học 06:45 - 10:05):
- *
- *   06:35          06:55               10:00            10:10
- *     |  check-in    |                   |  check-out     |
- * ----+--------------+-------------------+----------------+---->
- *  Chưa đến     Xin check-in /       Lớp đang         Xin check-out /
- *  giờ học      Đã check-in          diễn ra          Đã check-out
- */
-fun getLessonPhase(lesson: Lesson, now: Long): String {
-    if (lesson.status == "EXCUSED") {
-        return "Đã xin nghỉ"
-    }
+fun showLessonHeader(view: TextView, lesson: Lesson, now: Long) {
+    val text: String
+    val color: Int
     if (now < lesson.checkinOpenAt) {
-        return "Chưa đến giờ học"
-    }
-    if (now <= lesson.checkinCloseAt) {
-        if (lesson.checkInTime == null) {
-            return "Xin check-in"
-        }
-        return "Đã check-in"
-    }
-    if (now < lesson.checkoutOpenAt) {
-        return "Lớp đang diễn ra"
-    }
-    if (now <= lesson.checkoutCloseAt) {
-        if (lesson.checkOutTime != null) {
-            return "Đã check-out"
-        }
-        if (lesson.checkInTime == null) {
-            return "Lớp đang diễn ra" // không check-in nên không check-out được
-        }
-        return "Xin check-out"
-    }
-    return "Lớp đã kết thúc"
-}
-
-// Hiện trạng thái lên 1 ô chữ, mỗi trạng thái 1 màu
-fun showLessonPhase(view: TextView, lesson: Lesson, now: Long) {
-    val phase = getLessonPhase(lesson, now)
-    var color = R.color.text_grey // Chưa đến giờ học, Lớp đã kết thúc
-    if (phase == "Xin check-in" || phase == "Xin check-out") color = R.color.red
-    if (phase == "Đã check-in" || phase == "Đã check-out") color = R.color.green
-    if (phase == "Lớp đang diễn ra") color = R.color.blue
-    if (phase == "Đã xin nghỉ") color = R.color.amber
-
-    var text = phase
-    // Lỡ giờ check-in thì nhắc thêm cho sinh viên biết
-    if (phase == "Lớp đang diễn ra" && lesson.checkInTime == null) {
-        text = phase + " · Bạn chưa check-in"
+        text = "Buổi học sắp tới"
+        color = R.color.text_main
+    } else if (now < lesson.startAt) {
+        text = "Buổi học sắp diễn ra"
+        color = R.color.orange
+    } else {
+        text = "Buổi học đang diễn ra"
+        color = R.color.blue
     }
     view.text = text
     view.setTextColor(ContextCompat.getColor(view.context, color))
-}
-
-// Dòng đếm ngược tới mốc giờ tiếp theo mà sinh viên cần để ý. Trả về "" nếu không cần hiện.
-fun getCountdownText(lesson: Lesson, now: Long): String {
-    if (lesson.status == "EXCUSED") {
-        return ""
-    }
-    if (now < lesson.checkinOpenAt) {
-        return "Mở check-in sau " + formatDuration(lesson.checkinOpenAt - now)
-    }
-    if (now <= lesson.checkinCloseAt && lesson.checkInTime == null) {
-        return "Đóng check-in sau " + formatDuration(lesson.checkinCloseAt - now)
-    }
-    if (lesson.checkInTime == null) {
-        return "" // đã lỡ check-in thì không đếm gì nữa
-    }
-    if (now < lesson.checkoutOpenAt) {
-        return "Mở check-out sau " + formatDuration(lesson.checkoutOpenAt - now)
-    }
-    if (now <= lesson.checkoutCloseAt && lesson.checkOutTime == null) {
-        return "Đóng check-out sau " + formatDuration(lesson.checkoutCloseAt - now)
-    }
-    return ""
-}
-
-// Số mili-giây -> "01:05:09" (giờ:phút:giây), dài hơn 1 ngày thì thêm "2 ngày " ở đầu
-fun formatDuration(millis: Long): String {
-    var seconds = millis / 1000
-    val days = seconds / 86400
-    seconds = seconds % 86400
-    val hours = seconds / 3600
-    seconds = seconds % 3600
-    val minutes = seconds / 60
-    seconds = seconds % 60
-
-    val text = String.format("%02d:%02d:%02d", hours, minutes, seconds)
-    if (days > 0) {
-        return days.toString() + " ngày " + text
-    }
-    return text
 }

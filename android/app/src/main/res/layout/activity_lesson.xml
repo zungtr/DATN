@@ -75,14 +75,15 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />
 
-                <!-- Ảnh minh chứng xin nghỉ (nếu có) -->
-                <ImageView
-                    android:id="@+id/evidence_image"
-                    android:layout_width="match_parent"
-                    android:layout_height="200dp"
+                <!-- Đường link minh chứng xin nghỉ (nếu có): bấm để mở bằng trình duyệt -->
+                <TextView
+                    android:id="@+id/evidence_link"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:contentDescription="Ảnh minh chứng"
-                    android:scaleType="fitCenter"
+                    android:text="Mở đường link minh chứng"
+                    android:textColor="@color/blue"
+                    android:textSize="15sp"
                     android:visibility="gone" />
             </LinearLayout>
 

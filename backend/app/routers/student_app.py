@@ -10,7 +10,7 @@ API CHO APP ANDROID CỦA SINH VIÊN
     POST /api/student/lessons/{class_code}/{lesson_date}/verify-qr   kiểm tra mã QR, nhận "vé check-out"
     POST /api/student/lessons/{class_code}/{lesson_date}/check-out   check-out
     POST   /api/student/lessons/{class_code}/{lesson_date}/leave     xin nghỉ có phép
-    PUT    /api/student/lessons/{class_code}/{lesson_date}/leave     sửa lý do / ảnh minh chứng của đơn xin nghỉ
+    PUT    /api/student/lessons/{class_code}/{lesson_date}/leave     sửa lý do / đường link minh chứng của đơn xin nghỉ
     DELETE /api/student/lessons/{class_code}/{lesson_date}/leave     hủy đơn xin nghỉ
 
 Nguyên tắc: app Android chỉ là "giao diện". Mọi quy định (khung giờ, bán kính GPS, ngưỡng khuôn mặt,
@@ -22,16 +22,15 @@ Quy tắc trạng thái (giống trang web, xem get_display_status trong lesson_
     - Xin nghỉ: tạo bản ghi status = EXCUSED. Sửa / hủy đơn: chỉ được trước giờ vào học và khi giảng viên,
       admin chưa sửa bản ghi đó. Hủy đơn = xóa bản ghi, buổi học trở lại "chưa điểm danh".
 """
-import base64
-import binascii
 from datetime import date
 from typing import Optional
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
-from app.config import FACE_MATCH_THRESHOLD, IMAGE_DIR, MAX_EVIDENCE_BYTES
+from app.config import FACE_MATCH_THRESHOLD
 from app.database import get_db
 from app.lesson_utils import (
     build_class_response,
@@ -49,6 +48,7 @@ from app.lesson_utils import (
     get_term_end_date,
     get_today,
     get_week_number,
+    is_checkin_finished,
     is_checkout_finished,
 )
 from app.models import Attendance, CheckoutQrCode, ClassSchedule, Enrollment, Student, Term, User
@@ -129,7 +129,11 @@ def build_student_lesson(schedule, lesson_date, attendance, qr_code):
     checkout_open, checkout_close = get_checkout_window(schedule, lesson_date)
 
     # Trạng thái HIỂN THỊ (đã check-in chờ check-out, vắng vì không check-out...), giống hệt trang web
-    status = get_display_status(attendance, is_checkout_finished(schedule, lesson_date, qr_code))
+    status = get_display_status(
+        attendance,
+        is_checkout_finished(schedule, lesson_date, qr_code),
+        is_checkin_finished(schedule, lesson_date),
+    )
 
     check_in_time = None
     check_out_time = None
@@ -139,8 +143,7 @@ def build_student_lesson(schedule, lesson_date, attendance, qr_code):
         check_in_time = attendance.check_in_time
         check_out_time = attendance.check_out_time
         leave_reason = attendance.leave_reason
-        if attendance.leave_evidence:
-            leave_evidence_url = "/images/evidence/" + attendance.leave_evidence
+        leave_evidence_url = attendance.leave_evidence
 
     return StudentLessonResponse(
         class_code=schedule.class_code,
@@ -497,23 +500,19 @@ def check_reason(reason):
     return reason
 
 
-def save_evidence(evidence_base64, class_code, lesson_date, student):
-    """Lưu ảnh minh chứng vào thư mục image/evidence, trả về tên file.
-    Ảnh gửi lên dạng chuỗi base64 -> đổi về các byte của file ảnh JPG -> ghi ra file."""
-    try:
-        image_bytes = base64.b64decode(evidence_base64)
-    except binascii.Error:
-        raise HTTPException(status_code=400, detail="Ảnh minh chứng không hợp lệ")
-    if len(image_bytes) > MAX_EVIDENCE_BYTES:
-        raise HTTPException(status_code=400, detail="Ảnh minh chứng quá lớn (tối đa 5 MB)")
-
-    # Tên file: <mã lớp>_<ngày học>_<MSSV>.jpg, vd 158201_2026-12-14_20210012.jpg
-    # (gửi ảnh mới khi sửa đơn thì ghi đè lên file cũ vì cùng tên)
-    evidence_file = class_code + "_" + lesson_date.isoformat() + "_" + student.student_code + ".jpg"
-    evidence_dir = IMAGE_DIR / "evidence"
-    evidence_dir.mkdir(parents=True, exist_ok=True)
-    (evidence_dir / evidence_file).write_bytes(image_bytes)
-    return evidence_file
+def check_evidence_url(raw_url):
+    """Kiểm tra đường link minh chứng (nếu có). Thiếu http/https thì tự thêm https://."""
+    if raw_url is None:
+        return None
+    url = raw_url.strip()
+    if url == "":
+        return None
+    if "://" not in url:
+        url = "https://" + url
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or "." not in parsed.netloc or " " in url:
+        raise HTTPException(status_code=400, detail="Đường link minh chứng không hợp lệ")
+    return url
 
 
 def get_my_leave(db, student, schedule, lesson_date):
@@ -536,7 +535,7 @@ def request_leave(
     student: Student = Depends(get_current_student),
 ):
     """Xin nghỉ có phép 1 buổi học. Chỉ xin được TRƯỚC giờ vào học và khi buổi đó chưa có kết quả điểm danh.
-    Ảnh minh chứng (nếu có) được lưu vào thư mục image/evidence, tên file lưu ở cột leave_evidence."""
+    Đường link minh chứng (nếu có) lưu ở cột leave_evidence."""
     schedule = get_my_schedule(db, student, class_code)
     check_lesson_exists(schedule, lesson_date)
     check_before_lesson_start(schedule, lesson_date)
@@ -545,10 +544,7 @@ def request_leave(
         raise HTTPException(status_code=400, detail="Bạn đã gửi đơn xin nghỉ buổi này rồi")
 
     reason = check_reason(request.reason)
-
-    evidence_file = None
-    if request.evidence_base64:
-        evidence_file = save_evidence(request.evidence_base64, class_code, lesson_date, student)
+    evidence_url = check_evidence_url(request.evidence_url)
 
     attendance = Attendance(
         class_code=class_code,
@@ -556,7 +552,7 @@ def request_leave(
         lesson_date=lesson_date,
         status="EXCUSED",
         leave_reason=reason,
-        leave_evidence=evidence_file,
+        leave_evidence=evidence_url,
         recorded_at=get_now(),
     )
     db.add(attendance)
@@ -573,15 +569,14 @@ def update_leave(
     db: Session = Depends(get_db),
     student: Student = Depends(get_current_student),
 ):
-    """Sửa đơn xin nghỉ: đổi lý do. Có gửi ảnh mới thì thay ảnh cũ, không gửi thì giữ ảnh cũ."""
+    """Sửa đơn xin nghỉ: đổi lý do và đường link minh chứng (để trống thì xóa link)."""
     schedule = get_my_schedule(db, student, class_code)
     check_lesson_exists(schedule, lesson_date)
     check_before_lesson_start(schedule, lesson_date)
     attendance = get_my_leave(db, student, schedule, lesson_date)
 
     attendance.leave_reason = check_reason(request.reason)
-    if request.evidence_base64:
-        attendance.leave_evidence = save_evidence(request.evidence_base64, class_code, lesson_date, student)
+    attendance.leave_evidence = check_evidence_url(request.evidence_url)
     attendance.recorded_at = get_now()
     db.commit()
 
@@ -595,17 +590,12 @@ def cancel_leave(
     db: Session = Depends(get_db),
     student: Student = Depends(get_current_student),
 ):
-    """Hủy đơn xin nghỉ: xóa bản ghi điểm danh và ảnh minh chứng.
+    """Hủy đơn xin nghỉ: xóa bản ghi điểm danh.
     Buổi học trở lại "chưa điểm danh", sinh viên đi học thì check-in bình thường."""
     schedule = get_my_schedule(db, student, class_code)
     check_lesson_exists(schedule, lesson_date)
     check_before_lesson_start(schedule, lesson_date)
     attendance = get_my_leave(db, student, schedule, lesson_date)
-
-    if attendance.leave_evidence:
-        evidence_path = IMAGE_DIR / "evidence" / attendance.leave_evidence
-        if evidence_path.exists():
-            evidence_path.unlink()
 
     db.delete(attendance)
     db.commit()

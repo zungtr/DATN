@@ -22,6 +22,7 @@ class ProfileActivity : AppCompatActivity() {
         setupBottomBar(this, "profile")
 
         findViewById<Button>(R.id.logout_button).setOnClickListener {
+            cancelAllAlarms(this)
             Api.logout()
             val intent = Intent(this, LoginActivity::class.java)
             intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK

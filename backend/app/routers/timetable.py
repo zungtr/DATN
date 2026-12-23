@@ -21,6 +21,7 @@ from app.lesson_utils import (
     get_term_end_date,
     get_today,
     get_week_number,
+    is_checkin_finished,
     is_checkout_finished,
 )
 from app.models import Attendance, CheckoutQrCode, ClassSchedule, Term, User
@@ -126,8 +127,9 @@ def get_timetable(
             status_list = []
             qr_code = qr_by_lesson.get(key)
             checkout_finished = is_checkout_finished(schedule, lesson_date, qr_code)
+            checkin_finished = is_checkin_finished(schedule, lesson_date)
             for attendance in attendances_by_lesson.get(key, []):
-                status_list.append(get_display_status(attendance, checkout_finished))
+                status_list.append(get_display_status(attendance, checkout_finished, checkin_finished))
             lessons.append(build_lesson_response(term, schedule, week, status_list, qr_code))
 
     # Tuần hiện tại (None nếu hôm nay không nằm trong kỳ đang xem)

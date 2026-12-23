@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  THANH ĐIỀU HƯỚNG DƯỚI ĐÁY: Trang chủ / Thời khóa biểu / Cá nhân.
+  THANH ĐIỀU HƯỚNG DƯỚI ĐÁY: Trang chủ / Thời khóa biểu / Danh sách lớp / Cá nhân.
   Xử lý bấm ở hàm setupBottomBar (Utils.kt).
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -26,10 +26,12 @@
             android:layout_weight="1"
             android:drawableTop="@drawable/ic_home"
             android:drawablePadding="2dp"
+            android:ellipsize="end"
             android:gravity="center"
             android:paddingTop="8dp"
+            android:singleLine="true"
             android:text="Trang chủ"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
 
         <TextView
             android:id="@+id/nav_timetable"
@@ -38,10 +40,26 @@
             android:layout_weight="1"
             android:drawableTop="@drawable/ic_calendar"
             android:drawablePadding="2dp"
+            android:ellipsize="end"
             android:gravity="center"
             android:paddingTop="8dp"
+            android:singleLine="true"
             android:text="Thời khóa biểu"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/nav_classes"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:drawableTop="@drawable/ic_list"
+            android:drawablePadding="2dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:paddingTop="8dp"
+            android:singleLine="true"
+            android:text="Danh sách lớp"
+            android:textSize="11sp" />
 
         <TextView
             android:id="@+id/nav_profile"
@@ -50,10 +68,12 @@
             android:layout_weight="1"
             android:drawableTop="@drawable/ic_person"
             android:drawablePadding="2dp"
+            android:ellipsize="end"
             android:gravity="center"
             android:paddingTop="8dp"
+            android:singleLine="true"
             android:text="Cá nhân"
-            android:textSize="12sp" />
+            android:textSize="11sp" />
     </LinearLayout>
 
     <!-- Khoảng trống bằng chiều cao thanh điều hướng của điện thoại, đặt trong setupSystemBars -->

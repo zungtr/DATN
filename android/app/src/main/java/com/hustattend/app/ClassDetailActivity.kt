@@ -80,19 +80,21 @@ class ClassDetailActivity : AppCompatActivity() {
         addInfoRow(this, scheduleBox, "Địa điểm", classInfo.roomCode)
 
         // Đếm số buổi theo từng trạng thái
+        val now = Clock.now()
         var present = 0
         var late = 0
         var absent = 0
         var excused = 0
         for (lesson in lessons) {
-            if (lesson.status == "PRESENT") present++
-            if (lesson.status == "LATE") late++
-            if (lesson.status == "ABSENT") absent++
-            if (lesson.status == "EXCUSED") excused++
+            val status = effectiveStatus(lesson, now)
+            if (status == "PRESENT") present++
+            if (status == "LATE") late++
+            if (status == "ABSENT") absent++
+            if (status == "EXCUSED") excused++
         }
         findViewById<TextView>(R.id.absent_chip).text = (absent + excused).toString() + " buổi vắng"
         findViewById<TextView>(R.id.count_text).text =
-            "Có mặt: $present\nĐi muộn: $late\nVắng không phép: $absent\nVắng có phép: $excused"
+            "Đúng giờ: $present\nĐi muộn: $late\nVắng không phép: $absent\nVắng có phép: $excused"
 
         // Các buổi học: xóa các dòng cũ (giữ dòng tiêu đề) rồi thêm lại từng buổi
         val rows = findViewById<LinearLayout>(R.id.lesson_rows)
@@ -102,7 +104,7 @@ class ClassDetailActivity : AppCompatActivity() {
             row.findViewById<TextView>(R.id.row_week).text = "Tuần " + lesson.week
             row.findViewById<TextView>(R.id.row_date).text =
                 formatDateWithWeekday(lesson.lessonDate) + " · " + lesson.startTime + " - " + lesson.endTime
-            showStatus(row.findViewById(R.id.row_status), lesson.status)
+            showStatus(row.findViewById(R.id.row_status), effectiveStatus(lesson, now))
             row.setOnClickListener { openLesson(this, lesson) }
             rows.addView(row)
         }

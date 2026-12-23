@@ -1,7 +1,7 @@
 // KIỂU DỮ LIỆU NHẬN TỪ BACKEND (khớp với backend/app/schemas.py)
 // Ngày dạng chuỗi 'YYYY-MM-DD', giờ dạng 'HH:MM:SS', thời điểm dạng ISO '2026-11-16T06:45:00+07:00'
 
-// CHECKED_IN = đã check-in đúng giờ, đang chờ check-out (chỉ để hiển thị, giảng viên không chọn được)
+// CHECKED_IN = đã check-in (đúng giờ hoặc muộn), đang chờ check-out (chỉ để hiển thị, giảng viên không chọn được)
 export type AttendanceStatus = 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED' | 'CHECKED_IN'
 
 export interface Me {

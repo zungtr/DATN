@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
@@ -261,6 +262,10 @@ class AttendanceActivity : AppCompatActivity() {
             return
         }
         enteredCode = code
+        // Ẩn bàn phím số sau khi nhập xong MSSV để khỏi che khung camera ở bước 2
+        val codeInput = findViewById<EditText>(R.id.code_input)
+        codeInput.clearFocus()
+        getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(codeInput.windowToken, 0)
         showFaceStep()
     }
 
@@ -420,14 +425,14 @@ class AttendanceActivity : AppCompatActivity() {
             }
     }
 
-    // Popup bắt buộc: chỉ có 1 nút "Bật vị trí", không bấm ra ngoài hay nút quay lại để tắt được.
-    // Phải bật vị trí mới đi tiếp được bước này.
+    // Popup yêu cầu bật vị trí: có nút "Bật vị trí" để mở lại hộp thoại, hoặc "Hủy" để thoát màn hình điểm danh.
     private fun showGpsRequiredDialog() {
         AlertDialog.Builder(this)
             .setTitle("Cần bật vị trí")
             .setMessage("Bạn phải bật vị trí của điện thoại để kiểm tra bạn có đang ở phòng học hay không.")
             .setCancelable(false)
             .setPositiveButton("Bật vị trí") { _, _ -> checkGpsIsOn() }
+            .setNegativeButton("Hủy") { _, _ -> finish() }
             .show()
     }
 
@@ -521,11 +526,13 @@ class AttendanceActivity : AppCompatActivity() {
         var text: String
         if (mode == MODE_CHECK_IN) {
             text = "Check-in thành công lúc " + formatTime(updatedLesson.checkInTime!!)
-            if (updatedLesson.status == "LATE") {
-                text = text + "\nBạn bị tính là đi muộn"
-            }
         } else {
             text = "Check-out thành công lúc " + formatTime(updatedLesson.checkOutTime!!)
+            if (updatedLesson.status == "LATE") {
+                text = text + "\nKết quả điểm danh: Đi muộn"
+            } else if (updatedLesson.status == "PRESENT") {
+                text = text + "\nKết quả điểm danh: Đúng giờ"
+            }
         }
         findViewById<TextView>(R.id.done_text).text = text
     }

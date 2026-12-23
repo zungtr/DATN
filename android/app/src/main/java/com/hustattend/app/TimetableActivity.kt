@@ -70,7 +70,7 @@ class TimetableActivity : AppCompatActivity() {
     }
 
     // Đổi tab: hiện khối của tab được chọn, ẩn khối kia, tô đỏ chữ và gạch dưới của tab được chọn
-    private fun showTab(tab: String) {
+    fun showTab(tab: String) {
         val isCalendar = tab == "calendar"
         val red = ContextCompat.getColor(this, R.color.red)
         val grey = ContextCompat.getColor(this, R.color.text_grey)
@@ -81,6 +81,7 @@ class TimetableActivity : AppCompatActivity() {
         findViewById<View>(R.id.tab_classes_line).visibility = if (isCalendar) View.INVISIBLE else View.VISIBLE
         findViewById<TextView>(R.id.tab_calendar_text).setTextColor(if (isCalendar) red else grey)
         findViewById<TextView>(R.id.tab_classes_text).setTextColor(if (isCalendar) grey else red)
+        setupBottomBar(this, if (isCalendar) "timetable" else "classes")
     }
 
     // Lần đầu mở màn hình: tải danh sách kỳ và thời khóa biểu của kỳ hiện tại

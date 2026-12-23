@@ -1,11 +1,12 @@
 package com.hustattend.app
 
 import android.content.Intent
+import android.graphics.Paint
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -98,11 +99,11 @@ class LessonActivity : AppCompatActivity() {
         handler.removeCallbacksAndMessages(null)
     }
 
-    // Mỗi giây cập nhật 2 ô check-in / check-out (giống trang chủ)
+    // Mỗi giây cập nhật 2 ô check-in / check-out, trạng thái và các nút xin nghỉ
     private fun startTicking() {
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed({
-            updateTiles(this, lesson)
+            updateLiveStatus(lesson)
             startTicking()
         }, 1000)
     }
@@ -133,41 +134,64 @@ class LessonActivity : AppCompatActivity() {
         addInfoRow(this, infoBox, "Giảng viên", lesson.instructorName)
 
         // Kết quả điểm danh
-        showStatus(findViewById(R.id.status_text), lesson.status)
+        val now = Clock.now()
+        val status = effectiveStatus(lesson, now)
         val rows = findViewById<LinearLayout>(R.id.result_rows)
         rows.removeAllViews()
         if (lesson.checkInTime != null) {
             addInfoRow(this, rows, "Giờ check-in", formatDateTime(lesson.checkInTime))
+        } else if (status != "EXCUSED" && now > lesson.checkinCloseAt) {
+            addInfoRow(this, rows, "Giờ check-in", "Không thực hiện")
         }
         if (lesson.checkOutTime != null) {
             addInfoRow(this, rows, "Giờ check-out", formatDateTime(lesson.checkOutTime))
+        } else if (status != "EXCUSED" && (now > lesson.checkoutCloseAt || (lesson.checkInTime == null && now > lesson.checkinCloseAt))) {
+            addInfoRow(this, rows, "Giờ check-out", "Không thực hiện")
         }
         if (lesson.leaveReason != null) {
             addInfoRow(this, rows, "Lý do xin nghỉ", lesson.leaveReason)
         }
-        val evidenceImage = findViewById<ImageView>(R.id.evidence_image)
-        if (lesson.leaveEvidenceUrl != null) {
-            evidenceImage.visibility = View.VISIBLE
-            loadImage(this, lesson.leaveEvidenceUrl, evidenceImage)
+        val evidenceLink = findViewById<TextView>(R.id.evidence_link)
+        val evidenceUrl = lesson.leaveEvidenceUrl
+        if (!evidenceUrl.isNullOrBlank()) {
+            evidenceLink.visibility = View.VISIBLE
+            evidenceLink.paintFlags = evidenceLink.paintFlags or Paint.UNDERLINE_TEXT_FLAG
+            evidenceLink.setOnClickListener {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(evidenceUrl)))
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Không mở được đường link này", Toast.LENGTH_SHORT).show()
+                }
+            }
         } else {
-            evidenceImage.visibility = View.GONE
+            evidenceLink.visibility = View.GONE
         }
 
-        // 2 ô check-in / check-out
-        updateTiles(this, lesson)
+        // 2 ô check-in / check-out, trạng thái và các nút xin nghỉ
+        updateLiveStatus(lesson)
+    }
+
+    // Cập nhật phần phụ thuộc thời gian: trạng thái điểm danh, 2 ô check-in/out và nút xin nghỉ
+    private fun updateLiveStatus(current: Lesson?) {
+        updateTiles(this, current)
+        if (current == null) {
+            return
+        }
+        val now = Clock.now()
+        showStatus(findViewById(R.id.status_text), effectiveStatus(current, now))
 
         // Trước giờ vào học:
         //   - chưa có kết quả điểm danh -> hiện nút "Xin nghỉ có phép"
         //   - đã xin nghỉ               -> hiện 2 nút "Sửa đơn" và "Hủy xin nghỉ"
-        val beforeStart = Clock.now() < lesson.startAt
+        val beforeStart = now < current.startAt
         val leaveButton = findViewById<View>(R.id.leave_button)
         val leaveActions = findViewById<View>(R.id.leave_actions)
-        if (beforeStart && lesson.status == null) {
+        if (beforeStart && current.status == null) {
             leaveButton.visibility = View.VISIBLE
         } else {
             leaveButton.visibility = View.GONE
         }
-        if (beforeStart && lesson.status == "EXCUSED") {
+        if (beforeStart && current.status == "EXCUSED") {
             leaveActions.visibility = View.VISIBLE
         } else {
             leaveActions.visibility = View.GONE

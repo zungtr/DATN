@@ -11,7 +11,6 @@ const route = useRoute()
 
 const username = ref('')
 const password = ref('')
-const showPassword = ref(false)
 const loading = ref(false)
 // Bị đá về đây vì token hết hạn thì đường dẫn có ?expired=1
 const errorMessage = ref(route.query.expired ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.' : '')
@@ -66,25 +65,18 @@ async function handleSubmit() {
             v-model="username"
             required
             autofocus
-            placeholder="Ví dụ: GV1001"
-            class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 uppercase outline-none placeholder:normal-case focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+            class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 uppercase outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
           />
         </label>
 
         <label class="mt-5 block">
           <span class="mb-1.5 block text-sm font-semibold text-slate-700">Mật khẩu</span>
-          <span class="relative block">
-            <input
-              v-model="password"
-              :type="showPassword ? 'text' : 'password'"
-              required
-              class="w-full rounded-lg border border-slate-300 py-2.5 pr-16 pl-3.5 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
-            />
-            <button type="button" class="absolute top-1/2 right-2 -translate-y-1/2 rounded px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100" @click="showPassword = !showPassword">
-              {{ showPassword ? 'Ẩn' : 'Hiện' }}
-            </button>
-          </span>
-          <span class="mt-1.5 block text-xs text-slate-500">Mật khẩu mặc định là số căn cước công dân (12 chữ số).</span>
+          <input
+            v-model="password"
+            type="password"
+            required
+            class="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+          />
         </label>
 
         <p v-if="errorMessage" class="mt-5 rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-700">{{ errorMessage }}</p>

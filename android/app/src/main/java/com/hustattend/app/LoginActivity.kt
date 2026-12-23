@@ -2,10 +2,13 @@ package com.hustattend.app
 
 import android.content.Intent
 import android.os.Bundle
+import android.text.method.HideReturnsTransformationMethod
+import android.text.method.PasswordTransformationMethod
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import kotlin.concurrent.thread
@@ -31,8 +34,23 @@ class LoginActivity : AppCompatActivity() {
         // Lấy các ô trên giao diện theo id đã đặt trong file XML
         val usernameInput = findViewById<EditText>(R.id.username_input)
         val passwordInput = findViewById<EditText>(R.id.password_input)
+        val togglePassword = findViewById<TextView>(R.id.toggle_password)
         val loginButton = findViewById<Button>(R.id.login_button)
         val progress = findViewById<ProgressBar>(R.id.progress)
+
+        // Bấm chữ "Hiện" / "Ẩn" để bật/tắt hiển thị mật khẩu
+        var showPassword = false
+        togglePassword.setOnClickListener {
+            showPassword = !showPassword
+            if (showPassword) {
+                passwordInput.transformationMethod = HideReturnsTransformationMethod.getInstance()
+                togglePassword.text = "Ẩn"
+            } else {
+                passwordInput.transformationMethod = PasswordTransformationMethod.getInstance()
+                togglePassword.text = "Hiện"
+            }
+            passwordInput.setSelection(passwordInput.text.length)
+        }
 
         // Bấm nút "Đăng nhập"
         loginButton.setOnClickListener {

@@ -26,6 +26,7 @@ from app.lesson_utils import (
     get_lesson_date,
     get_now,
     get_week_number,
+    is_checkin_finished,
     is_checkout_finished,
     is_real_lesson,
 )
@@ -52,10 +53,6 @@ def check_lesson_exists(schedule, lesson_date):
 
 def build_attendance_info(attendance):
     """Chi tiết 1 bản ghi điểm danh (hiện trong ô nhỏ khi bấm vào biểu tượng trạng thái)."""
-    evidence_url = None
-    if attendance.leave_evidence:
-        evidence_url = "/images/evidence/" + attendance.leave_evidence
-
     updated_by_name = None
     if attendance.updated_by is not None and attendance.updated_by.instructor is not None:
         updated_by_name = attendance.updated_by.instructor.full_name
@@ -66,7 +63,7 @@ def build_attendance_info(attendance):
         check_in_time=attendance.check_in_time,
         check_out_time=attendance.check_out_time,
         leave_reason=attendance.leave_reason,
-        leave_evidence_url=evidence_url,
+        leave_evidence_url=attendance.leave_evidence,
         updated_by_name=updated_by_name,
     )
 
@@ -108,10 +105,12 @@ def build_lesson_detail(db, user, schedule, lesson_date):
     for qr_row in qr_rows:
         qr_dict[qr_row.lesson_date] = qr_row
 
-    #    Mỗi buổi đã hết thời gian check-out chưa (True/False), khóa là ngày học
+    #    Mỗi buổi đã hết thời gian check-in / check-out chưa (True/False), khóa là ngày học
     finished_dict = {}
+    checkin_finished_dict = {}
     for d in dates_so_far:
         finished_dict[d] = is_checkout_finished(schedule, d, qr_dict.get(d))
+        checkin_finished_dict[d] = is_checkin_finished(schedule, d)
 
     # 4. Tạo từng dòng của bảng sinh viên
     rows = []
@@ -119,7 +118,7 @@ def build_lesson_detail(db, user, schedule, lesson_date):
     for student in students:
         attendance = attendance_dict.get((student.id, lesson_date))
         if attendance is not None:
-            status_list.append(get_display_status(attendance, finished_dict[lesson_date]))
+            status_list.append(get_display_status(attendance, finished_dict[lesson_date], checkin_finished_dict[lesson_date]))
 
         # Cộng dồn số buổi theo từng trạng thái, từ tuần 1 đến buổi đang xem.
         # Đồng thời ghi lại kết quả của từng buổi vào history.
@@ -127,7 +126,7 @@ def build_lesson_detail(db, user, schedule, lesson_date):
         history = []
         for w, d in enumerate(dates_so_far, start=1):
             old_attendance = attendance_dict.get((student.id, d))
-            old_status = get_display_status(old_attendance, finished_dict[d])
+            old_status = get_display_status(old_attendance, finished_dict[d], checkin_finished_dict[d])
             if old_status is not None:
                 add_status_to_count(totals, old_status)
                 history.append(StatusHistoryItem(lesson_date=d, week=w, status=old_status))
@@ -141,7 +140,7 @@ def build_lesson_detail(db, user, schedule, lesson_date):
                 student_id=student.id,
                 student_code=student.student_code,
                 full_name=student.full_name,
-                status=get_display_status(attendance, finished_dict[lesson_date]),
+                status=get_display_status(attendance, finished_dict[lesson_date], checkin_finished_dict[lesson_date]),
                 attendance=attendance_info,
                 totals=totals,
                 history=history,
@@ -242,7 +241,7 @@ def update_attendance(
         shown_status = None
         if attendance is not None:
             old_status = attendance.status
-            shown_status = get_display_status(attendance, True)  # tới đây chắc chắn đã hết thời gian check-out
+            shown_status = get_display_status(attendance, True, True)  # tới đây chắc chắn đã hết thời gian check-out
 
         # Chưa có bản ghi thì tạo mới
         if attendance is None:

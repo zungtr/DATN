@@ -21,8 +21,8 @@ import kotlin.concurrent.thread
  * TRANG CHỦ
  *   - Thẻ sinh viên (ảnh, họ tên, ngành, MSSV)
  *   - Đồng hồ (giờ máy chủ, chạy từng giây)
- *   - Buổi học sắp tới: CHỈ 1 buổi gần nhất, kèm trạng thái, đếm ngược và 2 ô CHECK-IN / CHECK-OUT
- *   - Lối tắt sang Thời khóa biểu, Danh sách lớp, Cá nhân
+ *   - Buổi học: trạng thái theo thời gian và 2 ô CHECK-IN / CHECK-OUT
+ *   - Thanh điều hướng dưới đáy: Trang chủ, Thời khóa biểu, Danh sách lớp, Cá nhân
  */
 class MainActivity : AppCompatActivity() {
 
@@ -66,18 +66,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Các lối tắt ở mục "Học tập"
-        findViewById<View>(R.id.menu_calendar).setOnClickListener {
-            startActivity(Intent(this, TimetableActivity::class.java))
-        }
-        findViewById<View>(R.id.menu_classes).setOnClickListener {
-            val intent = Intent(this, TimetableActivity::class.java)
-            intent.putExtra("tab", "classes") // mở thẳng tab "Danh sách lớp"
-            startActivity(intent)
-        }
-        findViewById<View>(R.id.menu_profile).setOnClickListener {
-            startActivity(Intent(this, ProfileActivity::class.java))
-        }
         findViewById<View>(R.id.student_card).setOnClickListener {
             startActivity(Intent(this, ProfileActivity::class.java))
         }
@@ -147,27 +135,40 @@ class MainActivity : AppCompatActivity() {
         nextLesson = chooseNextLesson(now)
         val lesson = nextLesson
 
-        // 3. Ngày của buổi học, trạng thái, đếm ngược
+        // 3. Ngày của buổi học, tiêu đề theo thời gian, trạng thái nghỉ / vắng (nếu có)
+        val headerText = findViewById<TextView>(R.id.next_lesson_header)
         val dayText = findViewById<TextView>(R.id.next_lesson_day)
         val phaseText = findViewById<TextView>(R.id.lesson_phase)
-        val countdownText = findViewById<TextView>(R.id.lesson_countdown)
+        val leaveReasonText = findViewById<TextView>(R.id.leave_reason_text)
         if (lesson == null) {
+            headerText.text = "Buổi học sắp tới"
+            headerText.setTextColor(ContextCompat.getColor(this, R.color.text_main))
             dayText.visibility = View.GONE
             phaseText.visibility = View.GONE
-            countdownText.visibility = View.GONE
+            leaveReasonText.visibility = View.GONE
         } else {
             dayText.visibility = View.VISIBLE
             dayText.text = dayName(lesson)
+            showLessonHeader(headerText, lesson, now)
 
-            phaseText.visibility = View.VISIBLE
-            showLessonPhase(phaseText, lesson, now)
-
-            val countdown = getCountdownText(lesson, now)
-            if (countdown == "") {
-                countdownText.visibility = View.GONE
+            if (lesson.status == "EXCUSED") {
+                phaseText.visibility = View.VISIBLE
+                phaseText.text = "Đã xin nghỉ"
+                phaseText.setTextColor(ContextCompat.getColor(this, R.color.amber))
+                if (!lesson.leaveReason.isNullOrBlank()) {
+                    leaveReasonText.visibility = View.VISIBLE
+                    leaveReasonText.text = "Lý do xin nghỉ: " + lesson.leaveReason
+                } else {
+                    leaveReasonText.visibility = View.GONE
+                }
+            } else if (now > lesson.checkinCloseAt && lesson.checkInTime == null) {
+                phaseText.visibility = View.VISIBLE
+                phaseText.text = "Vắng không phép"
+                phaseText.setTextColor(ContextCompat.getColor(this, R.color.red))
+                leaveReasonText.visibility = View.GONE
             } else {
-                countdownText.visibility = View.VISIBLE
-                countdownText.text = countdown
+                phaseText.visibility = View.GONE
+                leaveReasonText.visibility = View.GONE
             }
         }
 
@@ -178,12 +179,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Buổi học sắp tới = buổi đầu tiên (theo giờ) CHƯA HẾT giờ check-out.
-    // Vì check-out mở đến 5 phút sau giờ tan học, nên 5 phút sau giờ tan học trang chủ tự chuyển sang buổi tiếp theo.
-    // Nếu không còn buổi nào trong kỳ thì trả về null.
+    // Buổi học hiện ở trang chủ = buổi đầu tiên (theo giờ) CHƯA HẾT giờ học (endAt).
+    // Hết giờ học là tự chuyển sang buổi sắp tới; sinh viên chưa kịp check-out (trong 5 phút sau giờ học)
+    // sẽ vào Thời khóa biểu hoặc Danh sách lớp -> mở buổi học đó để check-out.
     private fun chooseNextLesson(now: Long): Lesson? {
         for (lesson in allLessons) {
-            if (now <= lesson.checkoutCloseAt) {
+            if (now <= lesson.endAt) {
                 return lesson
             }
         }

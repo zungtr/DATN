@@ -112,6 +112,12 @@ def get_checkout_window(schedule, lesson_date):
     return open_time, close_time
 
 
+def is_checkin_finished(schedule, lesson_date):
+    """Buổi học đã hết khung giờ check-in chưa (10 phút sau giờ vào học)."""
+    open_time, close_time = get_checkin_window(schedule, lesson_date)
+    return get_now() > close_time
+
+
 def is_checkout_finished(schedule, lesson_date, qr_code=None):
     """Buổi học đã HẾT THỜI GIAN CHECK-OUT chưa. Đây là mốc "chốt" kết quả điểm danh:
     trước mốc này backend tự tính kết quả, sau mốc này giảng viên mới được sửa tay.
@@ -125,20 +131,20 @@ def is_checkout_finished(schedule, lesson_date, qr_code=None):
 
 
 # ---------------- Trạng thái điểm danh ----------------
-def get_display_status(attendance, checkout_finished):
+def get_display_status(attendance, checkout_finished, checkin_finished=False):
     """Trạng thái hiển thị của 1 sinh viên trong 1 buổi học.
     checkout_finished: kết quả của is_checkout_finished cho buổi học này.
+    checkin_finished:  kết quả của is_checkin_finished cho buổi học này.
 
-    - Không có bản ghi: hết thời gian check-out -> ABSENT, chưa hết -> None (chưa điểm danh)
+    - Không có bản ghi: đã hết giờ check-in (hoặc check-out) -> ABSENT, chưa hết -> None (chưa điểm danh)
     - Giảng viên/admin đã sửa tay -> giữ nguyên trạng thái đã sửa
-    - Sinh viên đã check-in nhưng chưa check-out:
-        + hết thời gian check-out     -> ABSENT (vì không check-out)
-        + check-in đúng giờ (PRESENT) -> CHECKED_IN (chờ check-out mới thành đúng giờ)
-        + check-in muộn (LATE)        -> LATE luôn
+    - Sinh viên đã check-in (đúng giờ hoặc muộn) nhưng chưa check-out:
+        + hết thời gian check-out -> ABSENT (vì không check-out)
+        + chưa hết check-out    -> CHECKED_IN (chờ check-out mới chốt PRESENT hay LATE)
     - Còn lại (đã check-out, xin nghỉ...) -> lấy trạng thái trong bản ghi
     """
     if attendance is None:
-        if checkout_finished:
+        if checkin_finished or checkout_finished:
             return "ABSENT"
         return None
 
@@ -148,8 +154,7 @@ def get_display_status(attendance, checkout_finished):
     if attendance.check_in_time is not None and attendance.check_out_time is None:
         if checkout_finished:
             return "ABSENT"
-        if attendance.status == "PRESENT":
-            return "CHECKED_IN"
+        return "CHECKED_IN"
 
     return attendance.status
 
@@ -170,11 +175,11 @@ def add_status_to_count(count, status):
         count.not_yet += 1
 
 
-def count_lesson_statuses(status_list, student_count, checkout_finished):
+def count_lesson_statuses(status_list, student_count, checkout_finished, checkin_finished=False):
     """Đếm kết quả điểm danh của 1 buổi học.
 
     status_list: trạng thái hiển thị (get_display_status) của những sinh viên ĐÃ có bản ghi trong database.
-    Những sinh viên còn lại (chưa có bản ghi) được tính là vắng nếu đã hết thời gian check-out,
+    Những sinh viên còn lại (chưa có bản ghi) được tính là vắng nếu đã hết giờ check-in (hoặc check-out),
     còn nếu chưa hết thì tính là chưa điểm danh.
     """
     count = StatusCount()
@@ -182,7 +187,7 @@ def count_lesson_statuses(status_list, student_count, checkout_finished):
         add_status_to_count(count, status)
 
     missing = student_count - len(status_list)
-    if checkout_finished:
+    if checkin_finished or checkout_finished:
         count.absent += missing
     else:
         count.not_yet += missing
@@ -255,7 +260,12 @@ def build_lesson_response(term, schedule, week, status_list, qr_code):
         start_at=get_lesson_start(schedule, lesson_date),
         end_at=get_lesson_end(schedule, lesson_date),
         student_count=student_count,
-        counts=count_lesson_statuses(status_list, student_count, is_checkout_finished(schedule, lesson_date, qr_code)),
+        counts=count_lesson_statuses(
+            status_list,
+            student_count,
+            is_checkout_finished(schedule, lesson_date, qr_code),
+            is_checkin_finished(schedule, lesson_date),
+        ),
         qr_open_at=qr_open_at,
         qr_close_at=qr_close_at,
         qr_opened_at=qr_opened_at,

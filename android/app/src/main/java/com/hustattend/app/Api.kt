@@ -207,22 +207,24 @@ object Api {
         return parseLesson(postJson(lessonPath(classCode, lessonDate) + "/check-out", body))
     }
 
-    // POST .../leave: xin nghỉ có phép. evidenceBase64 = ảnh minh chứng dạng chuỗi base64 (null nếu không có)
-    fun requestLeave(classCode: String, lessonDate: String, reason: String, evidenceBase64: String?): Lesson {
+    // POST .../leave: xin nghỉ có phép. evidenceUrl = đường link minh chứng http/https (null nếu không có)
+    fun requestLeave(classCode: String, lessonDate: String, reason: String, evidenceUrl: String?): Lesson {
         val body = JSONObject()
         body.put("reason", reason)
-        if (evidenceBase64 != null) {
-            body.put("evidence_base64", evidenceBase64)
+        if (evidenceUrl != null) {
+            body.put("evidence_url", evidenceUrl)
         }
         return parseLesson(postJson(lessonPath(classCode, lessonDate) + "/leave", body))
     }
 
-    // Sửa đơn xin nghỉ (PUT): đổi lý do. evidenceBase64 = null thì giữ ảnh minh chứng cũ.
-    fun updateLeave(classCode: String, lessonDate: String, reason: String, evidenceBase64: String?): Lesson {
+    // Sửa đơn xin nghỉ (PUT): đổi lý do và đường link minh chứng (null thì xóa link).
+    fun updateLeave(classCode: String, lessonDate: String, reason: String, evidenceUrl: String?): Lesson {
         val body = JSONObject()
         body.put("reason", reason)
-        if (evidenceBase64 != null) {
-            body.put("evidence_base64", evidenceBase64)
+        if (evidenceUrl != null) {
+            body.put("evidence_url", evidenceUrl)
+        } else {
+            body.put("evidence_url", JSONObject.NULL)
         }
         val text = sendRequest("PUT", lessonPath(classCode, lessonDate) + "/leave", body.toString(), "application/json; charset=utf-8")
         return parseLesson(JSONObject(text))

@@ -34,21 +34,72 @@ fun createNotificationChannel(context: Context) {
     manager.createNotificationChannel(channel)
 }
 
-// Hẹn giờ thông báo cho các buổi học trong 2 ngày tới
+private const val ALARM_PREFS = "alarms"
+private const val ALARM_KEYS = "keys"
+
+// Hẹn giờ thông báo cho các buổi học trong 2 ngày tới.
+// Chỉ hẹn "Đã mở check-in" khi chưa check-in, chỉ hẹn "Đã mở check-out" khi ĐÃ check-in và chưa check-out.
+// Buổi đã xin nghỉ hoặc không còn đủ điều kiện sẽ hủy báo thức cũ (nếu có).
 fun scheduleLessonAlarms(context: Context, lessons: List<Lesson>) {
     val now = Clock.now()
     val twoDaysLater = now + 2 * 24 * 60 * 60 * 1000L
     for (lesson in lessons) {
-        val name = lesson.classCode + " - " + lesson.courseName + " (phòng " + lesson.roomCode + ")"
-        if (lesson.checkinOpenAt > now && lesson.checkinOpenAt < twoDaysLater) {
-            scheduleAlarm(context, lesson.checkinOpenAt, "Đã mở check-in", name,
-                lesson.classCode + lesson.lessonDate + "in")
+        val inKey = lesson.classCode + lesson.lessonDate + "in"
+        val outKey = lesson.classCode + lesson.lessonDate + "out"
+        if (lesson.status == "EXCUSED") {
+            cancelAlarm(context, inKey)
+            cancelAlarm(context, outKey)
+            continue
         }
-        if (lesson.checkoutOpenAt > now && lesson.checkoutOpenAt < twoDaysLater) {
-            scheduleAlarm(context, lesson.checkoutOpenAt, "Đã mở check-out", name,
-                lesson.classCode + lesson.lessonDate + "out")
+
+        val name = lesson.classCode + " - " + lesson.courseName + " (phòng " + lesson.roomCode + ")"
+        if (lesson.checkInTime == null && lesson.checkinOpenAt > now && lesson.checkinOpenAt < twoDaysLater) {
+            scheduleAlarm(context, lesson.checkinOpenAt, "Đã mở check-in", name, inKey)
+        } else {
+            cancelAlarm(context, inKey)
+        }
+        if (lesson.checkInTime != null && lesson.checkOutTime == null &&
+            lesson.checkoutOpenAt > now && lesson.checkoutOpenAt < twoDaysLater
+        ) {
+            scheduleAlarm(context, lesson.checkoutOpenAt, "Đã mở check-out", name, outKey)
+        } else {
+            cancelAlarm(context, outKey)
         }
     }
+}
+
+// Hủy 2 báo thức check-in / check-out của 1 buổi học (dùng khi sinh viên vừa xin nghỉ)
+fun cancelLessonAlarms(context: Context, classCode: String, lessonDate: String) {
+    cancelAlarm(context, classCode + lessonDate + "in")
+    cancelAlarm(context, classCode + lessonDate + "out")
+}
+
+// Hủy toàn bộ báo thức đã hẹn (dùng khi đăng xuất)
+fun cancelAllAlarms(context: Context) {
+    val prefs = context.getSharedPreferences(ALARM_PREFS, Context.MODE_PRIVATE)
+    val keys = HashSet(prefs.getStringSet(ALARM_KEYS, emptySet()) ?: emptySet())
+    for (key in keys) {
+        cancelAlarmPendingIntent(context, key)
+    }
+    prefs.edit().remove(ALARM_KEYS).apply()
+}
+
+private fun cancelAlarm(context: Context, key: String) {
+    cancelAlarmPendingIntent(context, key)
+    val prefs = context.getSharedPreferences(ALARM_PREFS, Context.MODE_PRIVATE)
+    val keys = HashSet(prefs.getStringSet(ALARM_KEYS, emptySet()) ?: emptySet())
+    if (keys.remove(key)) {
+        prefs.edit().putStringSet(ALARM_KEYS, keys).apply()
+    }
+}
+
+private fun cancelAlarmPendingIntent(context: Context, key: String) {
+    val intent = Intent(context, AlarmReceiver::class.java)
+    val pendingIntent = PendingIntent.getBroadcast(
+        context, key.hashCode(), intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    context.getSystemService(AlarmManager::class.java).cancel(pendingIntent)
 }
 
 // Hẹn 1 thông báo vào thời điểm `time` (giờ máy chủ). key: chuỗi phân biệt các lần hẹn với nhau.
@@ -61,6 +112,12 @@ private fun scheduleAlarm(context: Context, time: Long, title: String, text: Str
         context, key.hashCode(), intent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
+
+    // Lưu lại key để có thể hủy khi đăng xuất
+    val prefs = context.getSharedPreferences(ALARM_PREFS, Context.MODE_PRIVATE)
+    val keys = HashSet(prefs.getStringSet(ALARM_KEYS, emptySet()) ?: emptySet())
+    keys.add(key)
+    prefs.edit().putStringSet(ALARM_KEYS, keys).apply()
 
     // AlarmManager dùng giờ điện thoại, nên đổi từ giờ máy chủ về giờ điện thoại
     val phoneTime = time - Clock.offset

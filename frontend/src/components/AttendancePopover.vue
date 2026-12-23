@@ -53,7 +53,7 @@ const info = computed(() => props.row.attendance)
             <dd class="font-medium break-words text-slate-800">{{ info.leave_reason ?? '—' }}</dd>
             <dt class="text-slate-500">Minh chứng</dt>
             <dd>
-              <a v-if="info.leave_evidence_url" :href="info.leave_evidence_url" target="_blank" class="font-medium text-link underline">Xem minh chứng</a>
+              <a v-if="info.leave_evidence_url" :href="info.leave_evidence_url" target="_blank" rel="noopener noreferrer" class="font-medium text-link underline">Xem minh chứng</a>
               <span v-else class="text-slate-400">Không có</span>
             </dd>
           </template>

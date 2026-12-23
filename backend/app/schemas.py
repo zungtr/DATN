@@ -14,7 +14,7 @@ from pydantic import BaseModel
 # 4 trạng thái điểm danh hợp lệ
 AttendanceStatus = Literal["PRESENT", "LATE", "ABSENT", "EXCUSED"]
 
-# Trạng thái HIỂN THỊ: thêm CHECKED_IN = đã check-in đúng giờ, đang chờ check-out.
+# Trạng thái HIỂN THỊ: thêm CHECKED_IN = đã check-in (đúng giờ hoặc muộn), đang chờ check-out.
 # Không lưu vào database, chỉ tính ra lúc trả về cho frontend (xem get_display_status).
 DisplayStatus = Literal["PRESENT", "LATE", "ABSENT", "EXCUSED", "CHECKED_IN"]
 
@@ -264,7 +264,7 @@ class VerifyQrResponse(BaseModel):
 
 
 class LeaveRequest(BaseModel):
-    """Đơn xin nghỉ có phép. Ảnh minh chứng (nếu có) gửi dạng chuỗi base64 cho đơn giản."""
+    """Đơn xin nghỉ có phép. Minh chứng (nếu có) là đường link http/https (Google Drive, OneDrive...)."""
 
     reason: str
-    evidence_base64: Optional[str] = None
+    evidence_url: Optional[str] = None

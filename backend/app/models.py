@@ -252,9 +252,9 @@ class Attendance(Base):
     check_out_latitude = Column(Float)
     check_out_longitude = Column(Float)
 
-    # Xin nghỉ có phép: lý do và tên file minh chứng (nếu có) trong thư mục image/evidence
+    # Xin nghỉ có phép: lý do và đường link minh chứng (nếu có, vd Google Drive / OneDrive)
     leave_reason = Column(Text)
-    leave_evidence = Column(String(200))
+    leave_evidence = Column(Text)
 
     recorded_at = Column(DateTime(timezone=True), nullable=False)  # thời gian ghi nhận trạng thái hiện tại
     # Người sửa gần nhất (giảng viên / admin). Để trống nghĩa là sinh viên tự điểm danh hoặc tự xin nghỉ.

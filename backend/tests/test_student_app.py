@@ -7,10 +7,9 @@ Dữ liệu mẫu (fixture `data`) giống test_api.py, xem conftest.py:
     - Sinh viên 1: tài khoản "SV1", MSSV "20210001".
 Chạy:  pytest tests/test_student_app.py -v
 """
-import base64
 from datetime import datetime, timedelta
 
-from app.config import FACE_MATCH_THRESHOLD, IMAGE_DIR, VN_TIMEZONE
+from app.config import FACE_MATCH_THRESHOLD, VN_TIMEZONE
 from app.lesson_utils import get_now
 from app.models import Attendance
 from tests.conftest import PASSWORDS, login
@@ -96,7 +95,8 @@ def test_student_timetable(client, data):
     assert [c["class_code"] for c in timetable["classes"]] == ["100001"]
     lessons = {lesson["lesson_date"]: lesson for lesson in timetable["lessons"]}
     assert lessons[data.last_week.isoformat()]["status"] == "PRESENT"
-    assert lessons[data.today.isoformat()]["status"] is None  # hôm nay chưa điểm danh
+    assert lessons[data.today.isoformat()]["status"] == "ABSENT"  # đã quá giờ check-in mà không check-in
+    assert lessons[data.next_week.isoformat()]["status"] is None  # buổi tuần sau chưa diễn ra
 
     timetable = client.get("/api/student/timetable", headers=student_login(client, 2)).json()
     lessons = {lesson["lesson_date"]: lesson for lesson in timetable["lessons"]}
@@ -137,11 +137,17 @@ def test_check_in(client, data, db):
     response = client.post(url, json=request, headers=headers)
     assert response.status_code == 400 and "Khuôn mặt" in response.json()["detail"]
 
-    # Hợp lệ: check-in sau giờ vào học 2 phút -> đi muộn
+    # Hợp lệ: check-in sau giờ vào học 2 phút -> DB ghi LATE, nhưng chưa check-out nên hiển thị CHECKED_IN
     response = client.post(url, json=good_request(), headers=headers)
     assert response.status_code == 200, response.text
-    assert response.json()["status"] == "LATE"
+    assert response.json()["status"] == "CHECKED_IN"
     assert response.json()["check_in_time"] is not None
+    saved = db.query(Attendance).filter(
+        Attendance.class_code == data.class_a.class_code,
+        Attendance.lesson_date == data.today,
+        Attendance.student_id == data.students[0].id,
+    ).one()
+    assert saved.status == "LATE"
 
     # Không check-in được lần 2
     response = client.post(url, json=good_request(), headers=headers)
@@ -239,23 +245,23 @@ def test_leave_request(client, data):
     response = client.post(lesson_url(data.class_a, data.today) + "/leave", json={"reason": "Ốm"}, headers=headers)
     assert response.status_code == 400 and "trước giờ vào học" in response.json()["detail"]
 
-    # Buổi tuần sau: được xin nghỉ, kèm ảnh minh chứng
+    # Buổi tuần sau: được xin nghỉ, kèm đường link minh chứng
     url = lesson_url(data.class_a, data.next_week) + "/leave"
-    fake_image = base64.b64encode(b"day la noi dung anh").decode()
-    response = client.post(url, json={"reason": "  ", "evidence_base64": fake_image}, headers=headers)
+    drive_link = "https://drive.google.com/file/d/abc123/view"
+    response = client.post(url, json={"reason": "  ", "evidence_url": drive_link}, headers=headers)
     assert response.status_code == 400  # lý do để trống
 
-    response = client.post(url, json={"reason": "Ốm, có giấy khám bệnh", "evidence_base64": fake_image}, headers=headers)
+    # Đường link không hợp lệ -> bị từ chối
+    response = client.post(url, json={"reason": "Ốm", "evidence_url": "khong-phai-link"}, headers=headers)
+    assert response.status_code == 400
+
+    # Link hợp lệ nhưng thiếu https:// -> tự thêm https://
+    response = client.post(url, json={"reason": "Ốm, có giấy khám bệnh", "evidence_url": "drive.google.com/file/d/abc123/view"}, headers=headers)
     assert response.status_code == 200, response.text
     lesson = response.json()
     assert lesson["status"] == "EXCUSED"
     assert lesson["leave_reason"] == "Ốm, có giấy khám bệnh"
-
-    # File ảnh đã được lưu vào image/evidence
-    evidence_file = IMAGE_DIR / "evidence" / ("100001_" + data.next_week.isoformat() + "_20210001.jpg")
-    assert lesson["leave_evidence_url"] == "/images/evidence/" + evidence_file.name
-    assert evidence_file.read_bytes() == b"day la noi dung anh"
-    evidence_file.unlink()  # xóa file thử
+    assert lesson["leave_evidence_url"] == drive_link
 
     # Không gửi đơn lần 2
     response = client.post(url, json={"reason": "Ốm"}, headers=headers)
@@ -265,40 +271,39 @@ def test_leave_request(client, data):
 def test_update_and_cancel_leave(client, data):
     headers = student_login(client, 1)
     url = lesson_url(data.class_a, data.next_week) + "/leave"
-    evidence_file = IMAGE_DIR / "evidence" / ("100001_" + data.next_week.isoformat() + "_20210001.jpg")
 
     # Chưa xin nghỉ thì không sửa, không hủy được
     assert client.put(url, json={"reason": "Ốm"}, headers=headers).status_code == 400
     assert client.delete(url, headers=headers).status_code == 400
 
-    old_image = base64.b64encode(b"anh cu").decode()
-    response = client.post(url, json={"reason": "Ốm", "evidence_base64": old_image}, headers=headers)
+    old_link = "https://drive.google.com/file/d/old/view"
+    response = client.post(url, json={"reason": "Ốm", "evidence_url": old_link}, headers=headers)
     assert response.status_code == 200, response.text
 
-    # Sửa lý do, không gửi ảnh -> giữ ảnh cũ
-    response = client.put(url, json={"reason": "  Về quê có việc gia đình "}, headers=headers)
+    # Sửa kèm đường link mới -> cập nhật link mới. Lý do hoặc link sai thì bị từ chối.
+    new_link = "https://1drv.ms/b/s!newlink"
+    assert client.put(url, json={"reason": " "}, headers=headers).status_code == 400
+    assert client.put(url, json={"reason": "Ốm", "evidence_url": "sai-link"}, headers=headers).status_code == 400
+    response = client.put(url, json={"reason": "  Về quê có việc gia đình ", "evidence_url": new_link}, headers=headers)
     assert response.status_code == 200, response.text
     lesson = response.json()
     assert lesson["status"] == "EXCUSED"
     assert lesson["leave_reason"] == "Về quê có việc gia đình"
-    assert evidence_file.read_bytes() == b"anh cu"
+    assert lesson["leave_evidence_url"] == new_link
 
-    # Sửa kèm ảnh mới -> ảnh mới thay ảnh cũ. Lý do để trống thì bị từ chối.
-    new_image = base64.b64encode(b"anh moi").decode()
-    assert client.put(url, json={"reason": " "}, headers=headers).status_code == 400
-    response = client.put(url, json={"reason": "Ốm", "evidence_base64": new_image}, headers=headers)
+    # Sửa và xóa đường link minh chứng (None)
+    response = client.put(url, json={"reason": "Ốm", "evidence_url": None}, headers=headers)
     assert response.status_code == 200
-    assert evidence_file.read_bytes() == b"anh moi"
+    assert response.json()["leave_evidence_url"] is None
 
     # Sinh viên khác không đụng được vào đơn của mình (sinh viên 2 chưa xin nghỉ buổi này)
     assert client.delete(url, headers=student_login(client, 2)).status_code == 400
 
-    # Hủy đơn: xóa bản ghi và ảnh, buổi học trở lại "chưa điểm danh"
+    # Hủy đơn: xóa bản ghi, buổi học trở lại "chưa điểm danh"
     response = client.delete(url, headers=headers)
     assert response.status_code == 200, response.text
     lesson = response.json()
-    assert lesson["status"] is None and lesson["leave_reason"] is None
-    assert not evidence_file.exists()
+    assert lesson["status"] is None and lesson["leave_reason"] is None and lesson["leave_evidence_url"] is None
 
     # Hủy rồi thì xin nghỉ lại được
     response = client.post(url, json={"reason": "Ốm lại"}, headers=headers)

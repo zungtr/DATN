@@ -116,7 +116,7 @@ CREATE TABLE attendances (
 	check_out_latitude FLOAT, 
 	check_out_longitude FLOAT, 
 	leave_reason TEXT, 
-	leave_evidence VARCHAR(200), 
+	leave_evidence TEXT, 
 	recorded_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	updated_by_user_id UUID, 
 	PRIMARY KEY (id), 

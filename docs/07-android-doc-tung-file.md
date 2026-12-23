@@ -31,10 +31,10 @@ flowchart TD
 
 | Ảnh mẫu | Màn hình trong project | Layout |
 |---|---|---|
-| Trang chủ: đầu đỏ, thẻ sinh viên, lịch tuần, mục "Học tập", thanh dưới | `MainActivity` | `activity_main.xml` |
+| Trang chủ: đầu đỏ, thẻ sinh viên, đồng hồ, buổi học, quy tắc điểm danh, thanh dưới 4 nút | `MainActivity` | `activity_main.xml` |
 | Thời khóa biểu: lịch tháng có chấm đỏ, danh sách buổi học ngày đang chọn | `TimetableActivity`, tab 1 | `activity_timetable.xml` |
 | Danh sách lớp: chọn kỳ, các thẻ lớp | `TimetableActivity`, tab 2 | `activity_timetable.xml` |
-| Chi tiết lớp: thông tin, lịch học, số buổi vắng | `ClassDetailActivity` | `activity_class_detail.xml` |
+| Chi tiết lớp: thông tin, lịch học, thống kê chuyên cần | `ClassDetailActivity` | `activity_class_detail.xml` |
 
 ---
 
@@ -259,7 +259,7 @@ dùng trong `periodText("06:45", "10:05")` → `"Tiết 1 - 4 (06:45 - 10:05)"`.
 ### 6.3. Trạng thái điểm danh
 
 `statusText(status)` đổi mã trạng thái thành chữ; `showStatus(textView, status)` đổi cả chữ lẫn màu
-(có mặt xanh lá, đi muộn chữ "late" đỏ nền vàng giống trang web, vắng không phép đỏ, có phép vàng...).
+(đúng giờ xanh lá, đi muộn chữ "late" đỏ nền vàng giống trang web, vắng không phép đỏ, có phép vàng...).
 
 ### 6.4. Các phần giao diện dùng chung
 
@@ -341,23 +341,12 @@ lại bắt đầu lại từ đầu, nhìn bị giật. Ở trạng thái khác
 `onTileClick`: ô đang mở thì mở `AttendanceActivity` (gửi kèm `mode`, `class_code`, `lesson_date`); còn lại
 thì hiện lý do (vd "Mở lúc 06:35").
 
-**Trạng thái của buổi học** (cuối file, dùng ở trang chủ). Một buổi học (vd 06:45 - 10:05) đi qua các mốc:
+**Tiêu đề buổi học trên Trang chủ** (`showLessonHeader`): chỉ bám đúng mốc thời gian thực:
+- Trước giờ mở check-in → **`Buổi học sắp tới`**
+- Từ lúc mở check-in đến trước giờ vào học → **`Buổi học sắp diễn ra`**
+- Trong giờ học → **`Buổi học đang diễn ra`**
 
-```
-   06:35          06:55               10:00            10:10
-     |  check-in    |                   |  check-out     |
- ----+--------------+-------------------+----------------+---->
-  Chưa đến     Xin check-in /       Lớp đang         Xin check-out /
-  giờ học      Đã check-in          diễn ra          Đã check-out
-```
-
-`getLessonPhase(lesson, now)` chỉ là 1 chuỗi `if` so `now` với 4 mốc đó (theo thứ tự thời gian), cộng thêm
-`checkInTime` / `checkOutTime` để biết "Xin..." hay "Đã...". Đã xin nghỉ thì luôn là "Đã xin nghỉ".
-`showLessonPhase` tô màu: đỏ = cần làm ngay, xanh lá = đã xong, xanh dương = đang học, xám = chưa đến giờ.
-
-`getCountdownText` đếm ngược tới **mốc tiếp theo mà sinh viên cần để ý** (mở check-in, đóng check-in, mở check-out,
-đóng check-out); `formatDuration` đổi số mili-giây thành `01:05:09` bằng phép chia lấy nguyên `/` và chia lấy dư `%`:
-1 giờ = 3600 giây, 1 phút = 60 giây.
+Dòng phụ ở dưới chỉ hiện khi buổi đó **Đã xin nghỉ** (kèm lý do) hoặc **Vắng không phép** (lỡ giờ check-in). Khi quá giờ mà không check-in / check-out, chữ nhỏ dưới các ô điểm danh hiện **`Không thực hiện`**.
 
 ---
 
@@ -372,10 +361,10 @@ sequenceDiagram
     participant AM as AlarmManager (Android)
     participant R as AlarmReceiver
     M->>N: tải xong thời khóa biểu
-    N->>AM: hẹn giờ đúng lúc mở check-in, check-out<br/>(các buổi trong 2 ngày tới)
-    Note over AM: ... chờ đến giờ, kể cả khi app đã tắt ...
+    N->>AM: hẹn giờ mở check-in (nếu chưa check-in)<br/>và mở check-out (nếu đã check-in, chưa check-out)
+    Note over AM: ... bỏ qua / hủy nếu đã xin nghỉ hoặc đăng xuất ...
     AM->>R: onReceive(...)
-    R->>R: hiện thông báo "Đã mở check-in"
+    R->>R: hiện thông báo "Đã mở check-in" / "Đã mở check-out"
 ```
 
 Những điểm cần hiểu:
@@ -411,18 +400,20 @@ Màn hình đầu tiên (Manifest có `LAUNCHER`). Đọc theo thứ tự:
 
 ## 10. `MainActivity.kt`: trang chủ
 
-Trang chủ **không** hiện cả lịch tuần, mà chỉ hiện những gì sinh viên cần ngay: đồng hồ và **1 buổi học sắp tới**.
+Trang chủ **không** hiện cả lịch tuần, mà chỉ hiện những gì sinh viên cần ngay: đồng hồ, **1 buổi học hiện tại/sắp tới**,
+và thẻ **Quy tắc điểm danh** (tóm tắt khung giờ và cách tính kết quả). Thanh dưới cùng có 4 nút: Trang chủ, Thời khóa biểu,
+Danh sách lớp, Cá nhân.
 
 ```mermaid
 flowchart TD
-    A[onCreate] --> A1[xin quyền thông báo<br/>gắn sự kiện bấm cho 2 ô, tên buổi học, các lối tắt]
+    A[onCreate] --> A1[xin quyền thông báo<br/>gắn sự kiện bấm cho 2 ô, tên buổi học, thẻ sinh viên]
     B[onResume] --> B1[loadData: thread gọi getMe + getTimetable]
     B --> B2[startTicking: mỗi giây gọi showClockAndLesson]
     B1 --> C[showStudent: tên, ngành, MSSV, ảnh]
     B1 --> D[lưu allLessons, scheduleLessonAlarms]
     B2 --> E1[đồng hồ HH:mm:ss + ngày]
     B2 --> E2[chooseNextLesson]
-    B2 --> E3[Hôm nay / Ngày mai, trạng thái, đếm ngược]
+    B2 --> E3[Hôm nay / Ngày mai, tiêu đề thời gian, lý do nghỉ nếu có]
     B2 --> E4[updateTiles]
     F[onPause] --> F1[dừng cập nhật mỗi giây]
 ```
@@ -430,19 +421,20 @@ flowchart TD
 **Đồng hồ** lấy giờ từ `Clock.now()` (giờ máy chủ, xem `Utils.kt`), nên giờ hiện trên app khớp với giờ backend
 dùng để kiểm tra check-in, kể cả khi đồng hồ điện thoại bị chỉnh sai.
 
-**Chọn buổi học sắp tới** (`chooseNextLesson`): backend đã xếp các buổi trong kỳ theo giờ, nên chỉ cần lấy buổi
-**đầu tiên chưa hết giờ check-out**:
+**Chọn buổi học ở trang chủ** (`chooseNextLesson`): backend đã xếp các buổi trong kỳ theo giờ, nên lấy buổi
+**đầu tiên chưa hết giờ học (`endAt`)**:
 
 ```kotlin
 for (lesson in allLessons) {
-    if (now <= lesson.checkoutCloseAt) {
+    if (now <= lesson.endAt) {
         return lesson
     }
 }
 return null   // không còn buổi nào trong kỳ
 ```
 
-Check-out mở đến **5 phút sau giờ tan học**, nên buổi học còn ở trang chủ thêm 5 phút đó (để kịp check-out),
+Hết giờ học là trang chủ chuyển ngay sang buổi tiếp theo; sinh viên chưa kịp check-out (trong 5 phút sau giờ tan học)
+sẽ vào Thời khóa biểu hoặc Danh sách lớp để mở buổi đó và check-out.
 rồi tự chuyển sang buổi tiếp theo (kể cả buổi của ngày mai hay tuần sau). Vì hàm được gọi **mỗi giây** nên
 việc chuyển xảy ra đúng lúc, không cần tải lại.
 
@@ -497,7 +489,8 @@ Không có API riêng cho "chi tiết lớp": màn hình gọi lại `getTimetab
 và các buổi của lớp đó. Cách này tái sử dụng API sẵn có, đổi lại tải nhiều dữ liệu hơn cần thiết một chút
 (chấp nhận được vì 1 kỳ chỉ vài trăm buổi).
 
-Đếm số buổi theo trạng thái bằng 4 biến đếm; "N buổi vắng" = vắng không phép + vắng có phép, giống ảnh mẫu.
+Đếm số buổi theo trạng thái bằng 4 biến đếm dùng `effectiveStatus(lesson)` ("Đúng giờ", "Đi muộn", "Vắng không phép",
+"Vắng có phép"); nhãn đỏ hiện tổng số buổi vắng (`absent + excused`).
 
 Mẹo vẽ lại: các khối `detail_box`, `schedule_box`, `lesson_rows` có sẵn **dòng tiêu đề ở vị trí 0** trong XML.
 `removeViews(1, childCount - 1)` xóa mọi dòng từ vị trí 1 trở đi, giữ lại tiêu đề, rồi thêm dòng mới.
@@ -507,8 +500,9 @@ Màn hình tải lại ở `onResume`, nên xin nghỉ 1 buổi xong quay lại 
 
 ## 13. `LessonActivity.kt`: 1 buổi học
 
-Gồm: thông tin buổi học, kết quả điểm danh (trạng thái, giờ check-in/out, lý do và ảnh minh chứng nếu xin nghỉ),
-2 ô CHECK-IN / CHECK-OUT (dùng lại `view_tiles.xml` và `updateTiles` giống trang chủ), các nút xin nghỉ.
+Gồm: thông tin buổi học, kết quả điểm danh (trạng thái theo `effectiveStatus`, giờ check-in/out hoặc `"Không thực hiện"`
+nếu quá giờ mà không làm, lý do và link minh chứng nếu xin nghỉ), 2 ô CHECK-IN / CHECK-OUT, các nút xin nghỉ.
+Mỗi giây `updateLiveStatus()` tự cập nhật lại trạng thái và tự ẩn nút xin nghỉ ngay khi tới giờ vào học.
 
 Sinh viên có thể vào thẳng đây để điểm danh, không cần chờ ở trang chủ.
 
@@ -534,22 +528,15 @@ câu báo lỗi đó. App không tự kiểm tra điều này vì không có d�
 
 ## 14. `LeaveActivity.kt`: xin nghỉ có phép
 
-1. **Chọn ảnh**: `registerForActivityResult(ActivityResultContracts.PickVisualMedia())` mở trình chọn ảnh có sẵn
-   của Android, **không cần xin quyền đọc bộ nhớ**. Chọn xong nhận về `uri` ("địa chỉ" của ảnh).
-2. **Xử lý ảnh** (`onImagePicked`, chạy trong `thread` vì ảnh lớn đọc và nén mất 1-2 giây):
-   đọc ảnh → thu nhỏ để cạnh dài nhất ≤ 1280 điểm ảnh → nén JPG 80% → đổi thành chuỗi **base64**.
-3. **Gửi**: `Api.requestLeave(classCode, lessonDate, reason, evidenceBase64)`.
+1. **Nhập liệu**: sinh viên nhập lý do xin nghỉ (bắt buộc) và đường link minh chứng (không bắt buộc, vd link Google Drive,
+   OneDrive...). Nếu nhập thiếu `https://` thì app và backend tự thêm `https://` vào đầu, dùng `Patterns.WEB_URL` /
+   `urlparse` để kiểm tra định dạng hợp lệ.
+2. **Gửi**: `Api.requestLeave(classCode, lessonDate, reason, evidenceUrl)`. Gửi thành công thì gọi
+   `cancelLessonAlarms(...)` để hủy báo thức điểm danh của buổi đó.
 
-**Dùng chung cho sửa đơn**: nếu Intent có `edit = true` thì đổi tiêu đề thành "Sửa đơn xin nghỉ", điền sẵn lý do,
-hiện ảnh cũ, nút thành "Lưu thay đổi" và gửi bằng `Api.updateLeave(...)` (`PUT`). Không chọn ảnh mới thì
-`evidenceBase64` vẫn là `null`, app không gửi trường đó và backend giữ nguyên ảnh cũ. Một màn hình làm 2 việc
-giúp không phải chép lại toàn bộ code chọn ảnh, nén ảnh.
-
-**Base64 là gì?** Cách viết 1 dãy byte bất kỳ (ở đây là file ảnh) thành chuỗi chỉ gồm chữ cái, chữ số và `+ / =`.
-Nhờ vậy ảnh nằm gọn trong 1 trường JSON: `{"reason": "Ốm", "evidence_base64": "/9j/4AAQSkZJRg..."}`.
-Backend giải mã ngược lại bằng `base64.b64decode` rồi ghi ra file `image/evidence/...jpg`.
-Nhược điểm: chuỗi base64 dài hơn file gốc khoảng 33%. Cách "chuyên nghiệp" hơn là gửi dạng `multipart/form-data`,
-nhưng code sẽ dài và khó hiểu hơn nhiều.
+**Dùng chung cho sửa đơn**: nếu Intent có `edit = true` thì đổi tiêu đề thành "Sửa đơn xin nghỉ", điền sẵn lý do
+và đường link cũ, nút thành "Lưu thay đổi" và gửi bằng `Api.updateLeave(...)` (`PUT`). Nếu xóa trống ô link rồi lưu
+thì backend xóa link cũ. Lưu minh chứng bằng đường link giúp tiết kiệm bộ nhớ server và hỗ trợ mọi loại file (ảnh, PDF, Word...).
 
 ---
 
@@ -718,7 +705,7 @@ recognizer.findFace(photo) { face, error ->                 // 1. tìm mặt, 2 
 
 Khi bấm "Tiếp tục", hàm `goToLocationStep()` tắt camera (`cameraProvider?.unbindAll()`) rồi gọi `showLocationStep()`.
 
-Ảnh 112 × 112 đã cắt được hiện lên `face_image` kèm kết quả khớp hay không và "Độ giống: 0.72 (cần từ 0.45)" để
+Ảnh 112 × 112 đã cắt được hiện lên `face_image` kèm kết quả khớp hay không và "Độ giống: 0.72 (cần từ 0.60)" để
 sinh viên (và hội đồng khi demo) kịp nhìn rõ app đang so cái gì trước khi sang bước 3.
 
 **Khung oval vàng hướng dẫn:** trong `activity_attendance.xml`, `PreviewView` được bọc trong `FrameLayout` cùng
@@ -766,7 +753,7 @@ có quyền vị trí
   là 1 `IntentSender`, mở bằng `ActivityResultContracts.StartIntentSenderForResult()`; bấm OK thì nhận
   `Activity.RESULT_OK`. Đây là hộp thoại các app gọi xe hay dùng: bấm 1 nút là bật, không phải vào Cài đặt.
 - `setAlwaysShow(true)`: luôn hiện hộp thoại, không có lựa chọn "Không bao giờ hỏi lại".
-- `setCancelable(false)` ở popup của app: bấm ra ngoài hay nút quay lại đều không tắt được, chỉ còn nút "Bật vị trí".
+- `setCancelable(false)` ở popup bật GPS của app có nút **"Bật vị trí"** và nút **"Hủy"** (để thoát nếu sinh viên đổi ý).
 - Máy không hiện được hộp thoại của Google (hiếm): mở thẳng trang Cài đặt vị trí
   (`Settings.ACTION_LOCATION_SOURCE_SETTINGS`), quay lại app thì kiểm tra lại.
 
@@ -775,9 +762,9 @@ Lấy được vị trí xong thì bấm "Hoàn tất điểm danh" để gọi 
 ### 16.8. Bước cuối
 
 `sendResult()` gửi `checkIn` hoặc `checkOut` (kèm `faceScore`, tọa độ và `ticket` nếu check-out) trong `thread`. Nếu lỗi thì bật lại nút "Hoàn tất điểm danh" và báo lỗi để thử lại. Thành công → `showDone`:
-"Check-in thành công lúc 06:41", thêm dòng "Bạn bị tính là đi muộn" nếu `status == "LATE"`. Nút "Về trang chủ"
-dùng cờ `CLEAR_TOP | SINGLE_TOP` để đóng màn hình buổi học (nếu có) và quay về trang chủ đang mở sẵn; trang chủ
-chạy `onResume` → tải lại → ô CHECK-IN chuyển sang nền vàng chữ xanh.
+check-in hiện `"Check-in thành công lúc 06:41"`, check-out hiện `"Check-out thành công lúc 10:02"` kèm kết quả
+(`Đúng giờ` hoặc `Đi muộn`). Nút "Về trang chủ" dùng cờ `CLEAR_TOP | SINGLE_TOP` để đóng màn hình buổi học (nếu có)
+và quay về trang chủ đang mở sẵn; trang chủ chạy `onResume` → tải lại.
 
 `onDestroy` gọi `faceRecognizer?.close()` để giải phóng bộ nhớ của mô hình AI.
 

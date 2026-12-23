@@ -30,12 +30,13 @@ Bài 6 đến bài 10: app Android và cách nối cả hệ thống.
 ## Chức năng của app Android sinh viên
 
 1. Đăng nhập bằng MSSV, mật khẩu mặc định là số CCCD. Xem thông tin cá nhân. Đăng xuất.
-2. Trang chủ: thẻ sinh viên, đồng hồ, **1 buổi học sắp tới** với trạng thái (Chưa đến giờ học, Xin check-in,
-   Đã check-in, Lớp đang diễn ra, Xin check-out, Đã check-out), đếm ngược và 2 ô **CHECK-IN / CHECK-OUT**
-   (mờ khi chưa mở, nhấp nháy đỏ khi đang mở, nền vàng chữ xanh khi đã làm xong); thông báo khi mở.
-   Hết giờ check-out của buổi này thì tự chuyển sang buổi tiếp theo.
-3. Thời khóa biểu theo lịch tháng hoặc theo danh sách lớp của từng kỳ; chi tiết lớp với kết quả từng tuần.
-4. Buổi học: kết quả điểm danh, 2 ô check-in / check-out, xin nghỉ có phép (lý do + ảnh minh chứng nếu có);
+2. Trang chủ: thẻ sinh viên, đồng hồ, **buổi học sắp tới / đang diễn ra** với trạng thái theo thời gian thực
+   (Buổi học sắp tới, Buổi học sắp diễn ra, Buổi học đang diễn ra), thẻ **Quy tắc điểm danh**, và 2 ô
+   **CHECK-IN / CHECK-OUT** (mờ khi chưa mở hoặc không thực hiện, nhấp nháy đỏ khi đang mở, nền vàng chữ
+   xanh khi đã làm xong); thông báo khi mở (chỉ báo check-out khi đã check-in). Hết giờ học tự chuyển
+   sang buổi tiếp theo (nếu chưa check-out thì vào Thời khóa biểu / Danh sách lớp để check-out trong 5 phút).
+3. Thời khóa biểu theo lịch tháng hoặc theo danh sách lớp của từng kỳ; chi tiết lớp với thống kê chuyên cần và kết quả từng tuần.
+4. Buổi học: kết quả điểm danh, 2 ô check-in / check-out, xin nghỉ có phép (lý do + đường link minh chứng nếu có);
    trước giờ vào học được sửa hoặc hủy đơn xin nghỉ.
 5. **Check-in**: nhập MSSV → xác thực khuôn mặt ngay trên điện thoại (ảnh không gửi lên máy chủ) → kiểm tra
    GPS trong bán kính phòng học (chặn vị trí giả) → xong.

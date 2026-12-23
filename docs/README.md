@@ -64,7 +64,7 @@ Tài liệu viết cho sinh viên đã biết lập trình cơ bản (biến, h�
 | **ML Kit** | Bộ thư viện AI của Google chạy trên điện thoại; project dùng để tìm khuôn mặt và 2 mắt. |
 | **TFLite / LiteRT** | Định dạng và bộ chạy mô hình AI gọn nhẹ cho điện thoại (file `.tflite`). |
 | **Vector khuôn mặt (embedding)** | Dãy 128 số do MobileFaceNet tạo ra từ 1 ảnh khuôn mặt. Cùng người thì 2 vector gần nhau. |
-| **Độ giống cosine** | Cos của góc giữa 2 vector, từ -1 đến 1; càng gần 1 càng giống. Ngưỡng của project là 0.45. |
+| **Độ giống cosine** | Cos của góc giữa 2 vector, từ -1 đến 1; càng gần 1 càng giống. Ngưỡng của project là 0.6. |
 | **Vé check-out (ticket)** | JWT đặc biệt backend cấp khi sinh viên quét đúng mã QR, dùng để check-out sau đó dù QR đã hết 20 giây. |
 | **Base64** | Cách viết dữ liệu nhị phân (vd file ảnh) thành chuỗi chữ để gửi trong JSON. |
 | **AlarmManager** | Dịch vụ hẹn giờ của Android; project dùng để hiện thông báo đúng lúc mở check-in / check-out. |

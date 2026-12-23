@@ -458,8 +458,8 @@ val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA
 if (granted) startCamera() else askCameraPermission.launch(Manifest.permission.CAMERA)
 ```
 
-Cùng cơ chế này còn dùng để **mở trình chọn ảnh** (xem `pickImage` trong `LeaveActivity.kt`): mở 1 màn hình
-khác của hệ thống, chọn xong thì kết quả được trả về lambda.
+Cùng cơ chế `registerForActivityResult` này còn dùng để mở màn hình quét QR (`qrScanner` trong `AttendanceActivity.kt`)
+hoặc hộp thoại xin quyền (camera, vị trí, thông báo): mở 1 màn hình/hộp thoại hệ thống rồi nhận kết quả trả về trong lambda.
 
 ### 3.11. Việc bất đồng bộ của thư viện Google: `addOnSuccessListener`
 

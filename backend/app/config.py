@@ -48,11 +48,8 @@ CHECKOUT_CLOSE_AFTER_END = 5  # phút
 QR_LIFETIME_SECONDS = 20
 
 # ---------------- Ảnh ----------------
-# Thư mục hustattend/image/ chứa ảnh sinh viên (image/students) và ảnh minh chứng xin nghỉ (image/evidence)
+# Thư mục hustattend/image/students/ chứa ảnh gốc sinh viên để tính vector khuôn mặt
 IMAGE_DIR = PROJECT_DIR / "image"
-
-# Ảnh minh chứng xin nghỉ gửi từ app tối đa 5 MB
-MAX_EVIDENCE_BYTES = 5 * 1024 * 1024
 
 # ---------------- Nhận diện khuôn mặt (app Android) ----------------
 # Mô hình MobileFaceNet (bản TFLite của Qualcomm). App Android dùng ĐÚNG file này (chép vào app/src/main/assets).

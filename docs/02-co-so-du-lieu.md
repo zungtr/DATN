@@ -223,7 +223,7 @@ Mỗi dòng = 1 sinh viên trong 1 buổi học. `UNIQUE (class_code, student_id
 | Kết quả          | status                                                  | PRESENT / LATE / ABSENT / EXCUSED                                                                                                                                     |
 | Check-in         | check_in_time, check_in_latitude, check_in_longitude    | thời điểm và tọa độ lúc check-in                                                                                                                                      |
 | Check-out        | check_out_time, check_out_latitude, check_out_longitude | thời điểm và tọa độ lúc check-out                                                                                                                                     |
-| Xin nghỉ         | leave_reason, leave_evidence                            | lý do; tên file minh chứng trong `image/evidence/`. Sửa trạng thái sang kết quả khác thì 2 cột này vẫn giữ nguyên, giao diện chỉ hiện chúng khi trạng thái là EXCUSED |
+| Xin nghỉ         | leave_reason, leave_evidence                            | lý do; đường link minh chứng (`http://`/`https://`). Sửa trạng thái sang kết quả khác thì 2 cột này vẫn giữ nguyên, giao diện chỉ hiện chúng khi trạng thái là EXCUSED |
 | Ghi nhận         | recorded_at                                             | thời điểm ghi nhận trạng thái hiện tại                                                                                                                                |
 |                  | updated_by_user_id                                      | người sửa gần nhất; trống = sinh viên tự điểm danh / tự xin nghỉ                                                                                                      |
 
@@ -231,25 +231,25 @@ Bảng **không có** thông tin thiết bị và sai số GPS (theo yêu cầu)
 
 **Quy tắc trạng thái hiển thị** (hàm `get_display_status` trong `lesson_utils.py`):
 
-Mốc quan trọng nhất là **"hết thời gian check-out"** (hàm `is_checkout_finished`): QR đã mở và đã hết hiệu lực
-20 giây, **hoặc** đã qua khung giờ check-out (5 phút sau tan học) mà giảng viên không mở QR.
-Trước mốc này kết quả do backend tự tính và **giảng viên chưa được sửa**; sau mốc này dữ liệu của sinh viên đã đứng yên,
-giảng viên mới được sửa tay.
+Hai mốc quan trọng là **"hết giờ check-in"** (`is_checkin_finished`: 10 phút sau giờ vào học) và **"hết thời gian check-out"**
+(`is_checkout_finished`: 5 phút sau giờ tan học). Trước khi hết giờ check-out, kết quả do backend tự tính và
+**giảng viên chưa được sửa**; sau mốc này dữ liệu của sinh viên đã đứng yên, giảng viên mới được sửa tay.
 
 Xét lần lượt từ trên xuống, gặp dòng nào đúng thì dừng:
 
 | Trường hợp                                                               | Hiển thị                                                |
 | ------------------------------------------------------------------------ | ------------------------------------------------------- |
-| Không có dòng trong `attendances`, đã hết thời gian check-out            | **Vắng không phép**                                     |
-| Không có dòng trong `attendances`, chưa hết thời gian check-out          | Chưa điểm danh (gạch ngang xám)                         |
+| Không có dòng trong `attendances`, đã hết giờ check-in (hoặc check-out)  | **Vắng không phép**                                     |
+| Không có dòng trong `attendances`, chưa hết giờ check-in                 | Chưa điểm danh (gạch ngang xám)                         |
 | Giảng viên/admin đã sửa tay (`updated_by_user_id` có giá trị)            | theo cột `status`                                       |
 | Đã check-in, chưa check-out, **đã hết giờ check-out**                    | **Vắng không phép**                                     |
-| Đã check-in đúng giờ (`status = PRESENT`), chưa check-out, còn trong giờ | **Đã check-in** (`CHECKED_IN`, tròn xanh không có tích) |
-| Còn lại (đã check-out, đi muộn chưa check-out, xin nghỉ...)              | theo cột `status`                                       |
+| Đã check-in (đúng giờ hoặc muộn), chưa check-out, còn trong giờ          | **Đã check-in** (`CHECKED_IN`, tròn xanh không có tích) |
+| Còn lại (đã check-out, xin nghỉ...)                                      | theo cột `status`                                       |
 
-Như vậy: check-in đúng giờ → tròn xanh → check-out xong thành **Đúng giờ**; check-in muộn → hiện **Muộn** ngay;
-không check-in hoặc không check-out → **Vắng không phép**. `CHECKED_IN` **không lưu** vào database
-(cột `status` vẫn chỉ có 4 giá trị), mà được tính ra mỗi lần trả dữ liệu cho frontend.
+Như vậy: không check-in → **Vắng không phép** ngay sau giờ check-in; đã check-in (kể cả đi muộn) → tròn xanh
+(`CHECKED_IN`) chờ check-out; check-out xong mới chốt thành **Đúng giờ** hoặc **Muộn**; không check-out →
+**Vắng không phép**. `CHECKED_IN` **không lưu** vào database (cột `status` vẫn chỉ có 4 giá trị), mà được tính
+ra mỗi lần trả dữ liệu cho frontend.
 
 ### 3.8. `attendance_histories`: lịch sử sửa điểm danh
 

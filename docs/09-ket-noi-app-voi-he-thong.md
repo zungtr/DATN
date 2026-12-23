@@ -47,7 +47,7 @@ Toàn bộ phần thêm **không thêm bảng, không thêm cột**: database gi
 
 | File | Thêm / sửa |
 |---|---|
-| `app/config.py` | `FACE_MATCH_THRESHOLD = 0.45`, đường dẫn 2 file mô hình, `MAX_EVIDENCE_BYTES` (5 MB) |
+| `app/config.py` | `FACE_MATCH_THRESHOLD = 0.6`, đường dẫn 2 file mô hình |
 | `app/security.py` | `get_current_student`, `create_checkout_ticket`, `is_valid_checkout_ticket`; `read_token` từ chối vé check-out |
 | `app/lesson_utils.py` | `distance_in_meters` (công thức Haversine) |
 | `app/schemas.py` | `StudentMeResponse`, `StudentLessonResponse`, `StudentTimetableResponse`, `CheckInRequest`, `CheckOutRequest`, `VerifyQrRequest/Response`, `LeaveRequest` |
@@ -92,9 +92,9 @@ http://localhost:8000/docs (nhóm "App Android của sinh viên"): bấm **Autho
 | `POST .../check-in` | `student_code`, `latitude`, `longitude`, `face_score` | buổi học sau khi check-in | mục 3.1 |
 | `POST .../verify-qr` | `code` | `ticket` (vé check-out) | mục 4 |
 | `POST .../check-out` | như check-in + `ticket` | buổi học sau khi check-out | mục 4 |
-| `POST .../leave` | `reason`, `evidence_base64` (không bắt buộc) | buổi học sau khi xin nghỉ | trước giờ vào học, chưa có bản ghi |
-| `PUT .../leave` | `reason`, `evidence_base64` (không gửi = giữ ảnh cũ) | buổi học sau khi sửa đơn | trước giờ vào học, đang là EXCUSED, giảng viên chưa sửa |
-| `DELETE .../leave` | | buổi học sau khi hủy đơn (chưa điểm danh) | như trên; xóa bản ghi và ảnh minh chứng |
+| `POST .../leave` | `reason`, `evidence_url` (không bắt buộc) | buổi học sau khi xin nghỉ | trước giờ vào học, chưa có bản ghi, link hợp lệ |
+| `PUT .../leave` | `reason`, `evidence_url` (để trống = xóa link) | buổi học sau khi sửa đơn | trước giờ vào học, đang là EXCUSED, giảng viên chưa sửa |
+| `DELETE .../leave` | | buổi học sau khi hủy đơn (chưa điểm danh) | như trên; xóa bản ghi |
 
 Mỗi buổi học (`StudentLessonResponse`) gửi kèm **đủ mọi thứ app cần** để tự vẽ giao diện mà không phải tính toán
 lại quy định: tọa độ và bán kính phòng, 4 mốc `checkin_open_at`, `checkin_close_at`, `checkout_open_at`,
@@ -115,7 +115,7 @@ flowchart TD
     F -- không --> E3[400: Chỉ check-in được từ ... đến ...]
     F -- có --> G{Đã có bản ghi?}
     G -- có --> E4[400: Đã check-in lúc ... / đã xin nghỉ]
-    G -- chưa --> H{MSSV đúng?<br/>Trong bán kính phòng?<br/>face_score ≥ 0.45?}
+    G -- chưa --> H{MSSV đúng?<br/>Trong bán kính phòng?<br/>face_score ≥ 0.6?}
     H -- không --> E5[400 + lý do cụ thể]
     H -- có --> I[Tạo Attendance<br/>status = PRESENT nếu ≤ giờ vào học, LATE nếu sau<br/>check_in_time, tọa độ, recorded_at]
     I --> J[200 + buổi học mới]
@@ -202,17 +202,18 @@ Trang web không cần sửa gì: nó đọc bảng `attendances` qua `get_displ
 
 | Lúc | Sinh viên đã làm | Database (`attendances`) | Web và app hiện |
 |---|---|---|---|
-| Trước khi check-in | chưa làm gì | không có dòng | chưa điểm danh |
-| Check-in đúng giờ | check-in | `status = PRESENT`, có `check_in_time` | **Đã check-in** (`CHECKED_IN`), chờ check-out |
-| Check-in muộn | check-in | `status = LATE` | **late** |
-| Check-out | check-out | thêm `check_out_time` | **Có mặt** (hoặc **late**) |
+| Trước khi check-in | chưa làm gì | không có dòng | chưa điểm danh (hết giờ check-in → **Vắng không phép**) |
+| Check-in (đúng giờ hoặc muộn) | check-in | `status = PRESENT` hoặc `LATE`, có `check_in_time` | **Đã check-in** (`CHECKED_IN`), chờ check-out |
+| Check-out | check-out | thêm `check_out_time` | **Đúng giờ** (`PRESENT`) hoặc **Đi muộn** (`LATE`) |
 | Hết giờ check-out mà chưa check-out | chỉ check-in | không đổi | **Vắng không phép** |
 | Hết giờ check-out mà không làm gì | | không có dòng | **Vắng không phép** |
-| Xin nghỉ trước giờ học | xin nghỉ | `status = EXCUSED`, lý do, tên file ảnh | **Vắng có phép**, bấm vào xem lý do và ảnh minh chứng |
+| Xin nghỉ trước giờ học | xin nghỉ | `status = EXCUSED`, lý do, link minh chứng | **Vắng có phép**, bấm vào xem lý do và link minh chứng |
 
 "Hết giờ check-out" (`is_checkout_finished`) là khi đã qua 5 phút sau giờ tan học (hết khung giờ check-out hợp lệ).
-Trong lúc vẫn còn trong khung giờ check-out (kể cả khi mã QR đã hết 20 giây quét), sinh viên đã check-in vẫn giữ
-nguyên trạng thái **Đã check-in** hoặc **late**, chưa bị đổi sang **Vắng không phép** cho đến khi qua mốc này.
+Trong lúc vẫn còn trong khung giờ check-out (kể cả khi mã QR đã hết 20 giây quét), sinh viên đã check-in (dù đúng giờ
+hay muộn) vẫn giữ nguyên trạng thái **Đã check-in**, chỉ chốt thành **Đúng giờ** / **Đi muộn** khi check-out xong, hoặc
+sang **Vắng không phép** khi qua mốc hết giờ check-out. Còn sinh viên chưa check-in thì chuyển sang **Vắng không phép**
+ngay sau khi qua mốc hết giờ check-in (`is_checkin_finished`).
 
 Tọa độ GPS lúc check-in / check-out được lưu trong các cột `check_in_latitude`, `check_in_longitude`... để đối chiếu
 khi cần (trang web hiện tại chưa hiển thị, xem bài tập ở bài 10).
@@ -326,8 +327,8 @@ tiếp trên điện thoại thật.
 - Đưa mặt người khác (hoặc ảnh người khác) vào camera → độ giống thấp, "Khuôn mặt không khớp ...".
 - Chờ QR hết 20 giây rồi mới quét → "Mã QR đã hết hạn. Hãy gặp giảng viên ...".
 - Đăng nhập 1 sinh viên khác chưa có ảnh gốc → "Chưa có dữ liệu khuôn mặt gốc ...".
-- Xin nghỉ 1 buổi tuần sau (vào Thời khóa biểu → chọn ngày → bấm buổi học → "Xin nghỉ có phép"), rồi xem buổi đó trên web.
-  Quay lại buổi đó trên app: bấm "Sửa đơn" đổi lý do, rồi "Hủy xin nghỉ"; tải lại web để thấy lý do đổi rồi mất.
+- Xin nghỉ 1 buổi tuần sau (vào Thời khóa biểu → chọn ngày → bấm buổi học → "Xin nghỉ có phép", nhập lý do + link minh chứng), rồi xem buổi đó trên web.
+  Quay lại buổi đó trên app: bấm "Sửa đơn" đổi lý do/link, rồi "Hủy xin nghỉ"; tải lại web để thấy lý do đổi rồi mất.
 
 Xong thì chạy `python -m app.seed` để xóa lớp thử (lớp thử lặp lại mọi tuần nên các tuần trước hiện "vắng" cả lớp).
 

@@ -41,7 +41,7 @@ thì ở các bước có ghi "(backend)", hãy tự viết API đó trước kh
 - (backend) `GET /api/student/timetable` (tự viết theo bài 9 mục 3; khó nhất là vòng `for week in range(...)`).
 - `Models.kt`: `Term`, `ClassInfo`, `Lesson`, `Timetable`, `parseMoment`. `Utils.kt`: `Clock`, `formatTime`, `formatDate`.
 - Trang chủ: **lúc đầu** chỉ 1 `TextView` hiện buổi học sắp tới "06:45 - Kỹ thuật phần mềm" (`chooseNextLesson`).
-  Sau đó thêm đồng hồ chạy từng giây (`Handler` + `startTicking`), rồi trạng thái và đếm ngược (bước 7).
+  Sau đó thêm đồng hồ chạy từng giây (`Handler` + `startTicking`), rồi tiêu đề thời gian của buổi học (bước 7).
 - **Kiểm tra:** so với lịch trên trang web của giảng viên dạy lớp đó: cùng ngày, cùng giờ, cùng phòng.
 
 ### Bước 6. Màn hình thời khóa biểu và chi tiết lớp
@@ -54,7 +54,7 @@ thì ở các bước có ghi "(backend)", hãy tự viết API đó trước kh
 - (backend) `GET /api/student/lessons/{lớp}/{ngày}`.
 - `LessonActivity`: thông tin + kết quả. `view_tiles.xml` + `AttendanceTiles.kt`: viết `getTileState` trước, in kết
   quả ra `Log.d(...)` để kiểm tra; rồi mới làm màu sắc, nhấp nháy. Thêm `Handler` cập nhật mỗi giây.
-- Trang chủ: `getLessonPhase` (trạng thái buổi học sắp tới) và `getCountdownText` + `formatDuration` (đếm ngược).
+- Trang chủ: `showLessonHeader` (tiêu đề buổi học theo thời gian thực) và thẻ **Quy tắc điểm danh**.
 - **Kiểm tra:** chạy `python -m app.demo_lesson 12 20` (vào học sau 12 phút): ô CHECK-IN đang mờ "Mở lúc ...",
   2 phút sau tự chuyển sang nhấp nháy, và 22 phút sau (10 phút sau giờ vào học) tự về mờ.
 
@@ -89,7 +89,7 @@ thì ở các bước có ghi "(backend)", hãy tự viết API đó trước kh
 - **Kiểm tra:** kịch bản đầy đủ ở bài 9 mục 7.5.
 
 ### Bước 12. Xin nghỉ, thông báo, hoàn thiện
-- (backend) `POST .../leave`. App: `LeaveActivity` (chọn ảnh, base64).
+- (backend) `POST .../leave`. App: `LeaveActivity` (nhập lý do và đường link minh chứng).
 - (backend) `PUT` và `DELETE .../leave` để sửa / hủy đơn. App: chế độ `edit` của `LeaveActivity`, 2 nút ở `LessonActivity`.
 - `Notifications.kt`: kênh thông báo, `AlarmManager`, `AlarmReceiver`.
 - Giao diện tràn viền (`setupSystemBars`), màu sắc, biểu tượng theo ảnh mẫu.
@@ -164,7 +164,7 @@ Admin tải ảnh sinh viên lên qua trang web → backend lưu vào `image/stu
 **Nhận diện khuôn mặt**
 10. Trình bày 4 bước xác thực khuôn mặt trên điện thoại. Mô hình nào, đầu vào và đầu ra là gì?
 11. Vector gốc của sinh viên được tạo ở đâu, khi nào, bằng cách nào? Vì sao 2 bên phải cắt ảnh giống hệt nhau?
-12. Độ giống cosine là gì? Ngưỡng 0.45 được chọn dựa trên cơ sở nào? Tăng/giảm ngưỡng thì được gì, mất gì?
+12. Độ giống cosine là gì? Ngưỡng 0.6 được chọn dựa trên cơ sở nào? Tăng/giảm ngưỡng thì được gì, mất gì?
 13. Ảnh khuôn mặt có gửi lên máy chủ không? Vậy máy chủ dựa vào đâu để tin? Rủi ro và cách khắc phục?
 14. Đưa ảnh chụp của bạn khác lên trước camera thì có điểm danh hộ được không? Đề xuất giải pháp.
 

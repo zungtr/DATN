@@ -257,7 +257,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:lineSpacingExtra="3dp"
-                    android:text="• Check-in: từ 10 phút trước đến 10 phút sau giờ vào học\n• Check-out: từ 5 phút trước đến 5 phút sau giờ tan học (quét mã QR để thực hiện)"
+                    android:text="• Check-in: mở từ 10 phút trước đến 10 phút sau giờ vào học\n• Check-out: mở từ 5 phút trước đến 5 phút sau giờ tan học (quét mã QR để thực hiện)"
                     android:textColor="@color/text_main"
                     android:textSize="14sp" />
 
@@ -271,7 +271,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="✓ Đúng giờ: check-in trước/đúng giờ vào học và check-out hợp lệ"
+                    android:text="✓ Đúng giờ: check-in trước giờ vào học và check-out hợp lệ"
                     android:textColor="@color/green"
                     android:textSize="14sp" />
 
@@ -279,7 +279,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="5dp"
-                    android:text="• Đi muộn: check-in trong 10 phút sau giờ vào học và check-out hợp lệ"
+                    android:text="• Đi muộn: check-in sau giờ vào học và check-out hợp lệ"
                     android:textColor="@color/orange"
                     android:textSize="14sp" />
 
@@ -295,7 +295,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="5dp"
-                    android:text="● Xin nghỉ có phép: gửi đơn trước giờ vào học"
+                    android:text="● Xin nghỉ có phép: thực hiện trước giờ vào học"
                     android:textColor="@color/amber"
                     android:textSize="14sp" />
 
@@ -306,7 +306,7 @@
                     android:background="@drawable/bg_tile_waiting"
                     android:lineSpacingExtra="2dp"
                     android:padding="10dp"
-                    android:text="Lưu ý: Nếu gặp sự cố khách quan (mất mạng, hỏng máy,...) khi đã có mặt trên lớp, báo trực tiếp giảng viên cuối buổi để xem xét sửa kết quả."
+                    android:text="Lưu ý: Nếu gặp sự cố khách quan (mất mạng, hỏng máy,...) khi đang có mặt trên lớp, báo trực tiếp giảng viên cuối buổi để xem xét sửa kết quả."
                     android:textColor="@color/text_grey"
                     android:textSize="13sp" />
             </LinearLayout>

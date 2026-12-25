@@ -257,7 +257,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:lineSpacingExtra="3dp"
-                    android:text="• Check-in: mở từ 10 phút trước đến 10 phút sau giờ vào học\n• Check-out: mở từ 5 phút trước đến 5 phút sau giờ tan học (quét mã QR để thực hiện)"
+                    android:text="• Check-in: chỉ mở từ 10 phút trước đến 10 phút sau giờ vào học\n• Check-out: chỉ mở từ 5 phút trước đến 5 phút sau giờ tan học (quét mã QR để thực hiện)"
                     android:textColor="@color/text_main"
                     android:textSize="14sp" />
 
@@ -295,7 +295,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="5dp"
-                    android:text="● Xin nghỉ có phép: thực hiện trước giờ vào học"
+                    android:text="● Vắng có phép: thực hiện xin nghỉ trước giờ vào học"
                     android:textColor="@color/amber"
                     android:textSize="14sp" />
 

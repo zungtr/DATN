@@ -231,10 +231,13 @@ ls -la
 
 > **Kiểm tra `image/students/`:** Backend phục vụ ảnh sinh viên tại `/images/students/<MSSV>.jpg` từ thư mục `image/`. Nếu repo GitHub chưa chứa ảnh, mở **thêm 1 cửa sổ PowerShell mới trên máy cá nhân** (không gõ trong cửa sổ SSH) rồi copy lên VPS:
 > ```powershell
-> scp -r d:\HEDSPI\GraduationThesis\Main\hustattend\image root@<IP_VPS>:/opt/hustattend/
+> cd d:\HEDSPI\GraduationThesis\Main\hustattend
+> scp -r .\image root@<IP_VPS>:/opt/hustattend/
 > ```
 > - `scp`: lệnh copy file qua kết nối SSH từ Windows lên VPS (sẽ hỏi mật khẩu `root`).
 > - `-r`: copy đệ quy cả thư mục con và toàn bộ file ảnh bên trong (`r` = recursive).
+> - **Vì sao phải `cd` trước rồi dùng `.\image`?** Trên Windows, nếu ghi thẳng `d:\...` trong `scp`, dấu `:` sau chữ `d` làm `scp` hiểu nhầm `d` là tên một máy chủ từ xa (báo lỗi `Could not resolve hostname d`).
+> - **Nếu báo `Host key verification failed`** (thường gặp sau khi build lại OS trên VPS): chạy `ssh-keygen -R <IP_VPS>` để xóa khóa SSH cũ rồi chạy lại lệnh `scp` trên, gõ `yes` khi được hỏi xác nhận.
 
 ---
 
@@ -242,7 +245,20 @@ ls -la
 
 Chỉ thêm **4 file cấu hình mới** — không đụng 1 dòng logic nghiệp vụ nào trong `backend/`, `frontend/` hay `android/`.
 
-> **Cách tạo & sửa file:** Toàn bộ lệnh `cat << 'EOF' ... EOF` trong Phần 3 gõ **[Trên server]** (cửa sổ SSH). Copy nguyên cả khối, dán vào rồi bấm Enter — lệnh sẽ tự tạo file với nội dung bên trong (kiểm tra lại bằng `cat <tên file>`). Nếu sau này muốn sửa file trên server thì dùng `nano <tên file>` (sửa xong bấm `Ctrl+O` → Enter để lưu, `Ctrl+X` để thoát).
+> **Cách 1 — Tạo/sửa trực tiếp [Trên server]:** Toàn bộ lệnh `cat << 'EOF' ... EOF` trong Phần 3 gõ trong cửa sổ SSH. Copy nguyên cả khối, dán vào rồi bấm Enter — lệnh sẽ tự tạo file với nội dung bên trong (kiểm tra lại bằng `cat <tên file>`). Nếu sau này muốn sửa file trên server thì dùng `nano <tên file>` (sửa xong bấm `Ctrl+O` → Enter để lưu, `Ctrl+X` để thoát).
+
+> **Cách 2 thuận tiện hơn (khuyên dùng cho người mới) — Tạo/sửa 4 file ngay trên máy Windows rồi đẩy lên VPS:**
+> Bạn có thể tạo/sửa `backend/Dockerfile`, `frontend/Dockerfile`, `nginx/nginx.conf`, `docker-compose.prod.yml` bằng VS Code ngay trên máy Windows (chỉ copy **phần nội dung bên trong** giữa `cat << 'EOF'` và `EOF`), rồi đẩy lên VPS bằng 1 trong 2 cách:
+> - **Qua GitHub (khuyên dùng — tránh xung đột khi `git pull` sau này):** `git add` → `git commit` → `git push` trên máy Windows, rồi **[Trên server]** chạy `cd /opt/hustattend && git pull`.
+> - **Đẩy thẳng bằng `scp` — [Trên máy cá nhân — PowerShell]:**
+>   ```powershell
+>   cd d:\HEDSPI\GraduationThesis\Main\hustattend
+>   scp .\docker-compose.prod.yml root@<IP_VPS>:/opt/hustattend/
+>   scp .\backend\Dockerfile root@<IP_VPS>:/opt/hustattend/backend/
+>   scp .\frontend\Dockerfile root@<IP_VPS>:/opt/hustattend/frontend/
+>   scp -r .\nginx root@<IP_VPS>:/opt/hustattend/
+>   ```
+>   *(Nhớ `cd` vào thư mục dự án trước rồi dùng `.\...` để tránh lỗi `Could not resolve hostname d` của `scp` trên Windows.)*
 
 ```text
 /opt/hustattend/
@@ -505,6 +521,19 @@ chmod 600 /opt/hustattend/.env
 
 - `chmod 600 /opt/hustattend/.env`: khóa quyền chỉ tài khoản `root` được đọc/ghi file `.env` vì file chứa mật khẩu DB và `SECRET_KEY`.
 
+**Cách 2 — Soạn file `.env` trên máy Windows rồi `scp` lên VPS:**
+1. Tạo 1 file tạm tên `.env.vps` trên máy Windows với đúng nội dung như trên (**tuyệt đối KHÔNG push file này lên GitHub**).
+2. **[Trên máy cá nhân — PowerShell]** đẩy thẳng lên thành `/opt/hustattend/.env`:
+   ```powershell
+   cd d:\HEDSPI\GraduationThesis\Main\hustattend
+   scp .\.env.vps root@<IP_VPS>:/opt/hustattend/.env
+   ```
+3. **[Trên server]** xóa ký tự xuống dòng kiểu Windows (`CRLF` → `LF`) để tránh lỗi mật khẩu DB dính `\r` rồi khóa quyền file *(hoặc đổi `CRLF` thành `LF` ở góc dưới bên phải VS Code trước khi lưu)*:
+   ```bash
+   sed -i 's/\r$//' /opt/hustattend/.env
+   chmod 600 /opt/hustattend/.env
+   ```
+
 > **Lưu ý:** Mật khẩu DB nên chỉ dùng chữ và số (tránh `@`, `:`, `/`, `#`) kẻo làm hỏng URL `DATABASE_URL`. Tuyệt đối không commit file `.env` lên GitHub.
 
 ---
@@ -657,8 +686,10 @@ Backend trên VPS chỉ đọc vector có sẵn từ DB (không cài OpenCV/Lite
 1. Đặt ảnh rõ mặt vào `image/students/20210099.jpg` trên máy tính và copy lên VPS:
 
    ```powershell
-   scp d:\HEDSPI\GraduationThesis\Main\hustattend\image\students\20210099.jpg root@<IP_VPS>:/opt/hustattend/image/students/
+   cd d:\HEDSPI\GraduationThesis\Main\hustattend
+   scp .\image\students\20210099.jpg root@<IP_VPS>:/opt/hustattend/image/students/
    ```
+   *(Phải `cd` vào thư mục dự án trước rồi dùng `.\image\...` để tránh lỗi `Could not resolve hostname d` của `scp` trên Windows.)*
 
 2. **PowerShell 1 — Mở SSH Tunnel** (nối cổng `5433` máy bạn vào `127.0.0.1:5432` trên VPS; sau khi nhập mật khẩu, cửa sổ sẽ **đứng im không hiện gì — đó là bình thường, đừng tắt**):
 
@@ -739,7 +770,7 @@ certbot certonly --standalone -d tenmien-cua-ban.com --agree-tos -m email-cua-ba
 - `stop nginx`: tạm dừng container `nginx` để nhường cổng `80` cho Certbot xác minh bạn là chủ tên miền.
 - `certbot certonly --standalone ...`: chỉ lấy file chứng chỉ (`certonly`), tự mở tạm web server ở cổng `80` (`--standalone`), đăng ký cho tên miền (`-d`), đồng ý điều khoản (`--agree-tos`), gắn email nhận cảnh báo hết hạn (`-m`) và chạy tự động không hỏi lại (`--non-interactive`).
 
-**[Trên server]** Mở sửa 2 file bằng `nano` (xem cách lưu/thoát ở đầu Phần 3):
+**[Trên server]** Mở sửa 2 file bằng `nano` (xem cách lưu/thoát ở đầu Phần 3) — *hoặc sửa ngay trên máy Windows rồi `git push`/`scp` lên như Cách 2 ở Phần 3 & Phần 4 (nếu sửa `.env` trên Windows thì nhớ chạy `sed -i 's/\r$//' /opt/hustattend/.env` trên server)*:
 
 1. `nano /opt/hustattend/docker-compose.prod.yml` — bổ sung vào service `nginx`:
 

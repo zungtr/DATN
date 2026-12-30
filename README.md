@@ -136,7 +136,7 @@ Lớp thử này lặp lại mọi tuần nên các tuần trước sẽ hiện 
 Hướng dẫn đầy đủ (máy ảo, điện thoại thật, kịch bản thử) ở [docs/09](docs/09-ket-noi-app-voi-he-thong.md) mục 7. Tóm tắt:
 
 1. Đặt ảnh chân dung của bạn vào `image/students/20210012.jpg`, rồi trong `backend` chạy
-   `python -m app.build_face_vectors` để tính vector khuôn mặt gốc.
+   `python tools/build_face_vectors.py` (ở thư mục gốc `hustattend`) để tính vector khuôn mặt gốc.
 2. Chạy backend như bình thường: `uvicorn app.main:app --reload`.
 3. Cắm điện thoại (đã bật Gỡ lỗi USB) vào máy tính, hoặc bật máy ảo, rồi chạy trong cửa sổ lệnh (cmd):
    `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb reverse tcp:8000 tcp:8000` (mỗi lần cắm lại cáp / bật lại máy ảo).

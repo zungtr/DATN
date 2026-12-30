@@ -288,7 +288,7 @@ và hàm `add_attendances()` giả lập điểm danh: 5% xin nghỉ, 7% vắng 
 `demo_qr.py`: tạo/cập nhật lớp 999999 học vào thứ của hôm nay, giờ tan học là vài phút nữa, để thử nút "Mở QR".
 
 `demo_lesson.py` (cho app Android): tạo lớp 999998 có đủ 10 sinh viên, vào học sau vài phút, phòng thử bán kính 50 km,
-để thử trọn luồng check-in → mở QR → check-out (bài 9 mục 7). `build_face_vectors.py`: tính vector khuôn mặt gốc
+để thử trọn luồng check-in → mở QR → check-out (bài 9 mục 7). `tools/build_face_vectors.py` (đã tách khỏi `backend/`): tính vector khuôn mặt gốc
 từ ảnh sinh viên (bài 8 mục 6).
 
 ### 3.13. `routers/student_app.py`: API cho app Android

@@ -1,11 +1,22 @@
 """
 TÍNH VECTOR KHUÔN MẶT GỐC CHO SINH VIÊN (cột students.main_vector_image)
 
-Chạy (trong thư mục backend, sau khi đã chạy python -m app.seed và đặt ảnh vào image/students):
-    python -m app.build_face_vectors
+Công cụ ngoại tuyến — đặt ở thư mục tools/ để tách hẳn khỏi backend API (backend không cần
+cài OpenCV / LiteRT / numpy trên máy chủ VPS).
 
-Cần cài thêm 3 thư viện (đã có trong requirements.txt):
-    numpy, opencv-python-headless (đọc ảnh, dò khuôn mặt), ai-edge-litert (chạy mô hình .tflite)
+Cách chạy (đứng ở thư mục gốc hustattend/):
+    # Tính vector cho TẤT CẢ sinh viên có ảnh trong image/students/
+    python tools/build_face_vectors.py
+
+    # Chỉ tính / cập nhật vector cho 1 hoặc vài sinh viên cụ thể (nhanh khi thêm SV mới / đổi ảnh)
+    python tools/build_face_vectors.py 20210012
+    python tools/build_face_vectors.py 20210012 20210087
+
+Cách nối tới database:
+    - Mặc định đọc DATABASE_URL từ biến môi trường; nếu chưa đặt thì đọc từ backend/.env.
+    - Ví dụ khi cập nhật thẳng vào PostgreSQL Docker trên VPS qua SSH Tunnel:
+        $env:DATABASE_URL = "postgresql+psycopg2://postgres:<MAT_KHAU>@127.0.0.1:5433/hustattend"
+        python tools/build_face_vectors.py 20210099
 
 Với mỗi sinh viên, script làm 5 bước:
     1. Đọc ảnh gốc image/students/<MSSV>.jpg
@@ -17,15 +28,29 @@ Với mỗi sinh viên, script làm 5 bước:
 RẤT QUAN TRỌNG: app Android làm y hệt bước 3, 4, 5 (file FaceRecognizer.kt), dùng CÙNG 1 file mô hình
 và CÙNG 5 tọa độ chuẩn. Nếu 2 bên căn chỉnh khác nhau thì 2 vector không so sánh được với nhau.
 """
+import os
 import sys
+from pathlib import Path
 
 import cv2
 import numpy
 from ai_edge_litert.interpreter import Interpreter
+from dotenv import load_dotenv
+from sqlalchemy import create_engine, text
 
-from app.config import FACE_DETECTOR_FILE, FACE_MODEL_FILE, IMAGE_DIR
-from app.database import SessionLocal
-from app.models import Student
+# ---- Đường dẫn tự chứa (không import gì từ backend/app) ----
+TOOLS_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = TOOLS_DIR.parent
+IMAGE_DIR = PROJECT_DIR / "image"
+FACE_MODEL_FILE = PROJECT_DIR / "mobile_facenet-tflite-float" / "face_recognizer.tflite"
+FACE_DETECTOR_FILE = TOOLS_DIR / "face_models" / "face_detection_yunet_2023mar.onnx"
+
+# Nếu DATABASE_URL đã được truyền từ biến môi trường (vd SSH Tunnel tới VPS) thì giữ nguyên (override=False)
+load_dotenv(PROJECT_DIR / "backend" / ".env", override=False)
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "postgresql+psycopg2://postgres:postgres@localhost:5432/hustattend",
+)
 
 # ---- Kích thước và 5 điểm mốc chuẩn trên ảnh 112 x 112 (theo bài báo MobileFaceNet / ArcFace) ----
 # PHẢI GIỐNG HỆT trong FaceRecognizer.kt của app Android.
@@ -165,30 +190,53 @@ def get_face_vector_from_file(interpreter, path):
 def main():
     sys.stdout.reconfigure(encoding="utf-8")  # để cửa sổ lệnh Windows in được tiếng Việt có dấu
 
+    target_codes = [code.strip() for code in sys.argv[1:] if code.strip()]
     interpreter = load_model()
-    db = SessionLocal()
-    try:
-        students = db.query(Student).order_by(Student.student_code).all()
+    engine = create_engine(DATABASE_URL)
+
+    with engine.begin() as conn:
+        if target_codes:
+            rows = conn.execute(
+                text(
+                    "SELECT id, student_code, full_name, photo_file "
+                    "FROM students WHERE student_code = ANY(:codes) "
+                    "ORDER BY student_code"
+                ),
+                {"codes": target_codes},
+            ).mappings().all()
+            found_codes = {row["student_code"] for row in rows}
+            for code in target_codes:
+                if code not in found_codes:
+                    print(f"  {code}  bỏ qua: không tồn tại trong bảng students")
+        else:
+            rows = conn.execute(
+                text(
+                    "SELECT id, student_code, full_name, photo_file "
+                    "FROM students ORDER BY student_code"
+                )
+            ).mappings().all()
+
         done = 0
-        for student in students:
-            photo = IMAGE_DIR / "students" / (student.photo_file or "")
-            if not student.photo_file or not photo.is_file():
-                print(f"  {student.student_code}  bỏ qua: chưa có ảnh {photo.name}")
+        for student in rows:
+            photo_file = student["photo_file"] or ""
+            photo = IMAGE_DIR / "students" / photo_file
+            if not photo_file or not photo.is_file():
+                print(f"  {student['student_code']}  bỏ qua: chưa có ảnh {photo.name}")
                 continue
 
             vector = get_face_vector_from_file(interpreter, photo)
             if vector is None:
-                print(f"  {student.student_code}  LỖI: không tìm thấy khuôn mặt trong ảnh {photo.name}")
+                print(f"  {student['student_code']}  LỖI: không tìm thấy khuôn mặt trong ảnh {photo.name}")
                 continue
 
-            student.main_vector_image = vector
+            conn.execute(
+                text("UPDATE students SET main_vector_image = :vec WHERE id = :id"),
+                {"vec": vector, "id": student["id"]},
+            )
             done += 1
-            print(f"  {student.student_code}  xong ({student.full_name})")
+            print(f"  {student['student_code']}  xong ({student['full_name']})")
 
-        db.commit()
-        print(f"\nĐã tính vector khuôn mặt cho {done}/{len(students)} sinh viên.")
-    finally:
-        db.close()
+    print(f"\nĐã tính vector khuôn mặt cho {done}/{len(rows)} sinh viên.")
 
 
 if __name__ == "__main__":

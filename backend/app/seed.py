@@ -22,7 +22,6 @@ from app.database import Base, SessionLocal, engine
 from app.lesson_utils import get_checkin_status, get_lesson_date, get_lesson_end, get_lesson_start, get_now
 from app.models import Attendance, ClassSchedule, Classroom, Course, Enrollment, Instructor, Student, Term, User
 from app.security import hash_password
-from app.build_face_vectors import main as build_face_vectors
 
 # Cố định "hạt giống" ngẫu nhiên để mỗi lần chạy đều ra cùng 1 bộ dữ liệu
 random.seed(2026)
@@ -255,7 +254,7 @@ def add_students(db):
             training_class=info["training_class"],
             cohort=info["cohort"],
             photo_file=info["student_code"] + ".jpg",
-            main_vector_image=None,  # tính sau từ ảnh gốc bằng lệnh: python -m app.build_face_vectors
+            main_vector_image=None,  # tính sau từ ảnh gốc bằng lệnh (ở thư mục gốc hustattend): python tools/build_face_vectors.py
         )
         db.add(student)
         students.append(student)
@@ -395,8 +394,7 @@ def main():
         print(f"  {info['instructor_code']}  /  {info['citizen_id']}   {info['full_name']} ({info['role']})")
     print("\nTài khoản app Android: tên đăng nhập = MSSV, mật khẩu = số CCCD, vd 20210012 / 001203001234")
     print("\nẢnh sinh viên: đặt vào thư mục", IMAGE_DIR / "students", "với tên <MSSV>.jpg, vd 20210012.jpg")
-    print("Sau đó chạy:  python -m app.build_face_vectors   để tính vector khuôn mặt gốc cho app Android")
-    build_face_vectors()
+    print("Sau đó chạy (ở thư mục gốc hustattend):  python tools/build_face_vectors.py   để tính vector khuôn mặt gốc cho app Android")
 
 if __name__ == "__main__":
     main()

@@ -122,9 +122,11 @@ hustattend/
 │   │   ├── seed.py           tạo lại database + dữ liệu mẫu
 │   │   ├── demo_qr.py        tạo lớp thử nghiệm để thử QR
 │   │   ├── demo_lesson.py    tạo buổi học thử để thử app (check-in, QR, check-out)
-│   │   └── build_face_vectors.py   tính vector khuôn mặt gốc từ ảnh sinh viên (bài 8)
-│   ├── face_models/          mô hình YuNet tìm khuôn mặt (dùng trong build_face_vectors.py)
 │   ├── tests/                test tự động
+├── tools/                    công cụ chạy ngoại tuyến (tách khỏi backend API)
+│   ├── build_face_vectors.py tính vector khuôn mặt gốc từ ảnh sinh viên (bài 8)
+│   ├── face_models/          mô hình YuNet tìm khuôn mặt (dùng trong build_face_vectors.py)
+│   └── requirements.txt      thư viện chỉ dùng cho tool tính vector
 │   ├── requirements.txt      danh sách thư viện Python
 │   └── .env                  cấu hình riêng của máy (mật khẩu DB...)
 ├── frontend/
@@ -198,7 +200,7 @@ nút cho dễ nhìn, nếu ai đó cố gọi API trực tiếp thì backend v�
 ### 5.5. Xác thực khuôn mặt làm trên điện thoại
 
 Yêu cầu: ảnh khuôn mặt **không** gửi lên server để so khớp. Database lưu sẵn vector khuôn mặt gốc của
-sinh viên (`students.main_vector_image`, tính bằng `python -m app.build_face_vectors`). App Android tải vector
+sinh viên (`students.main_vector_image`, tính bằng `python tools/build_face_vectors.py`). App Android tải vector
 này về, chạy MobileFaceNet trên ảnh chụp được, so sánh 2 vector ngay trên máy rồi chỉ gửi độ giống lên server.
 Chi tiết ở bài 8.
 

@@ -67,7 +67,7 @@ thì ở các bước có ghi "(backend)", hãy tự viết API đó trước kh
 
 ### Bước 9. Nhận diện khuôn mặt trên máy tính trước
 - (backend) Viết `build_face_vectors.py` (bài 8 mục 6). Thử với vài ảnh: cùng người phải > 0.6, khác người phải < 0.3.
-- **Kiểm tra:** `python -m app.build_face_vectors` in "xong" cho sinh viên có ảnh; cột `main_vector_image` trong pgAdmin có 128 số.
+- **Kiểm tra:** `python tools/build_face_vectors.py` in "xong" cho sinh viên có ảnh; cột `main_vector_image` trong pgAdmin có 128 số.
 
 > Làm trên máy tính trước vì dễ thử nghiệm (in số, xem ảnh cắt bằng `cv2.imwrite`) hơn nhiều so với trên điện thoại.
 > Khi chắc chắn cách cắt ảnh đúng rồi mới "dịch" sang Kotlin.

@@ -1,0 +1,7 @@
+# Các thư viện chỉ dùng cho công cụ tính vector khuôn mặt ngoại tuyến (tools/build_face_vectors.py)
+numpy>=2.0                      # tính toán mảng số
+opencv-python-headless>=4.10,<5 # đọc ảnh, dò khuôn mặt YuNet (bản 5 đã bỏ một số dữ liệu)
+ai-edge-litert>=2.0             # chạy mô hình .tflite (LiteRT, tên mới của TensorFlow Lite)
+sqlalchemy>=2.0                 # kết nối PostgreSQL
+psycopg2-binary>=2.9            # driver PostgreSQL
+python-dotenv>=1.0              # đọc DATABASE_URL từ backend/.env (nếu có)

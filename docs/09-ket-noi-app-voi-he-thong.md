@@ -47,18 +47,18 @@ Toàn bộ phần thêm **không thêm bảng, không thêm cột**: database gi
 
 | File | Thêm / sửa |
 |---|---|
-| `app/config.py` | `FACE_MATCH_THRESHOLD = 0.6`, đường dẫn 2 file mô hình |
+| `app/config.py` | `FACE_MATCH_THRESHOLD = 0.6` |
 | `app/security.py` | `get_current_student`, `create_checkout_ticket`, `is_valid_checkout_ticket`; `read_token` từ chối vé check-out |
 | `app/lesson_utils.py` | `distance_in_meters` (công thức Haversine) |
 | `app/schemas.py` | `StudentMeResponse`, `StudentLessonResponse`, `StudentTimetableResponse`, `CheckInRequest`, `CheckOutRequest`, `VerifyQrRequest/Response`, `LeaveRequest` |
 | `app/routers/students.py` | tách hàm `build_student_response` để dùng chung với app |
 | `app/routers/student_app.py` | **mới**: 11 API của app (mục 3) |
 | `app/main.py` | `include_router(student_app.router)` |
-| `app/build_face_vectors.py` | **mới**: tính vector khuôn mặt gốc (bài 8 mục 6) |
+| `../tools/build_face_vectors.py` | **mới**: tính vector khuôn mặt gốc (bài 8 mục 6) |
 | `app/demo_lesson.py` | **mới**: tạo buổi học thử để thử check-in / check-out bất cứ lúc nào (mục 7) |
-| `face_models/` | file mô hình YuNet (tìm khuôn mặt trên máy tính) |
+| `../tools/face_models/` | file mô hình YuNet (tìm khuôn mặt trên máy tính) |
 | `tests/test_student_app.py` | **mới**: 7 test cho các API của app |
-| `requirements.txt` | thêm `numpy`, `opencv-python-headless`, `ai-edge-litert` |
+| `../tools/requirements.txt` | `numpy`, `opencv-python-headless`, `ai-edge-litert`, `sqlalchemy`, `psycopg2-binary`, `python-dotenv` |
 
 ### 2.1. Đăng nhập: 2 "cửa" riêng cho 2 loại người dùng
 
@@ -246,7 +246,7 @@ khi cần (trang web hiện tại chưa hiển thị, xem bài tập ở bài 10
 3. **Đặt ảnh của chính bạn** làm ảnh gốc của 1 sinh viên mẫu, ví dụ sinh viên `20210012` (Nguyễn Văn An, mật khẩu
    `001203001234`): chép 1 ảnh chân dung rõ mặt, nhìn thẳng của bạn thành `image/students/20210012.jpg`. Rồi chạy:
    ```bash
-   python -m app.build_face_vectors
+   python tools/build_face_vectors.py
    ```
    Thấy dòng `20210012  xong (Nguyễn Văn An)` là được.
 4. Mở thư mục `android/` bằng Android Studio, chờ Gradle sync (bài 6 mục 1).

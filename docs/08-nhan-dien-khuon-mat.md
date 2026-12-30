@@ -100,7 +100,7 @@ dùng camera trước (bị lật gương).
 
 ### 3.3. Code 2 bên đặt cạnh nhau
 
-| Python (`backend/app/build_face_vectors.py`) | Kotlin (`FaceRecognizer.kt`) |
+| Python (`tools/build_face_vectors.py`) | Kotlin (`FaceRecognizer.kt`) |
 |---|---|
 | `find_landmarks`: YuNet trả về 5 điểm mốc (số 4..13) | `findFace`: ML Kit kiểm tra đủ 5 landmark (`LEFT_EYE`, `RIGHT_EYE`, `NOSE_BASE`, `MOUTH_LEFT`, `MOUTH_RIGHT`) |
 | `compute_similarity_matrix`: tính ma trận 2×3 `(a, -b, tx; b, a, ty)` | `cropFace`: tính đúng công thức ma trận 2×3 đó |
@@ -211,16 +211,16 @@ ngưỡng chỉ cần sửa 1 dòng, không phải build lại app.
 Cột `students.main_vector_image` ban đầu trống. Cách điền:
 
 1. Đặt ảnh chân dung rõ mặt, nhìn thẳng của sinh viên vào `image/students/<MSSV>.jpg`.
-2. Trong thư mục `backend` (đã kích hoạt `.venv`), chạy:
+2. Ở thư mục gốc `hustattend/` (đã cài thư viện trong `tools/requirements.txt`), chạy:
 
    ```bash
-   python -m app.build_face_vectors
+   python tools/build_face_vectors.py
    ```
 
    Kết quả in ra từng sinh viên: `xong`, `bỏ qua: chưa có ảnh`, hoặc `LỖI: không tìm thấy khuôn mặt`.
 
-Script cần 3 thư viện đã có trong `requirements.txt`: `numpy`, `opencv-python-headless` (đọc ảnh, YuNet),
-`ai-edge-litert` (chạy `.tflite` trên máy tính). File mô hình YuNet nằm ở `backend/face_models/`.
+Script đã được tách sang thư mục `tools/` (không còn nằm trong `backend/`), cần các thư viện trong `tools/requirements.txt`: `numpy`, `opencv-python-headless` (đọc ảnh, YuNet),
+`ai-edge-litert` (chạy `.tflite` trên máy tính). File mô hình YuNet nằm ở `tools/face_models/`.
 
 Đọc file theo thứ tự hàm: `read_image` → `find_landmarks` → `crop_face` → `get_face_vector` → `main`. Vài chi tiết:
 
@@ -231,11 +231,11 @@ Script cần 3 thư viện đã có trong `requirements.txt`: `numpy`, `opencv-p
   tọa độ 5 điểm mốc (2 mắt, mũi, 2 khóe miệng).
 - Nếu ảnh có nhiều mặt thì lấy mặt **to nhất**.
 
-**Thử nghiệm tự làm** (trong thư mục `backend`, chạy `python`):
+**Thử nghiệm tự làm** (ở thư mục gốc `hustattend/`, chạy `python`):
 
 ```python
 import numpy
-from app.build_face_vectors import load_model, get_face_vector_from_file
+from tools.build_face_vectors import load_model, get_face_vector_from_file
 
 model = load_model()
 a = get_face_vector_from_file(model, "D:/anh/toi_1.jpg")
@@ -311,7 +311,7 @@ Bài tập B6 ở bài 10 hướng dẫn làm cách "nháy mắt".
 ### 8.3. Chất lượng ảnh gốc
 
 Ảnh gốc mờ, tối, đeo kính râm, hoặc chụp từ quá lâu thì độ giống của chính chủ sẽ thấp. Ảnh gốc nên chụp thẳng, đủ
-sáng, không che mặt. Khi đổi ảnh gốc phải chạy lại `python -m app.build_face_vectors`.
+sáng, không che mặt. Khi đổi ảnh gốc phải chạy lại `python tools/build_face_vectors.py <MSSV>`.
 
 ---
 

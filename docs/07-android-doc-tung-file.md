@@ -799,7 +799,7 @@ và quay về trang chủ đang mở sẵn; trang chủ chạy `onResume` → t�
 | `CalledFromWrongThreadException` | sửa giao diện trong `thread { }` mà quên `runOnUiThread` |
 | Ô CHECK-IN không bao giờ đỏ | chưa đến giờ (xem dòng "Mở lúc ..."); dùng `python -m app.demo_lesson` để tạo buổi học thử (bài 9) |
 | Màn hình quét QR đen | chưa cho phép quyền camera, hoặc máy ảo chưa đặt Back camera |
-| "Chưa có dữ liệu khuôn mặt gốc" | chưa chạy `python -m app.build_face_vectors` (bài 8 mục 6) |
+| "Chưa có dữ liệu khuôn mặt gốc" | chưa chạy `python tools/build_face_vectors.py` (bài 8 mục 6) |
 | Xem lỗi chi tiết khi app crash | tab **Logcat** ở dưới cùng Android Studio, tìm dòng màu đỏ `FATAL EXCEPTION` |
 
 ---

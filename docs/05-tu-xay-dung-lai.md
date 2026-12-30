@@ -140,8 +140,8 @@ Có cách nào giảm rủi ro sinh viên sửa app để luôn gửi `true`? (�
 
 ### B6. Khó: tính `main_vector_image` từ ảnh gốc
 
-> **Project đã làm phần này** trong `backend/app/build_face_vectors.py`, giải thích ở [bài 8](08-nhan-dien-khuon-mat.md).
-Viết script `python -m app.build_face_vectors`: với mỗi sinh viên, đọc `image/students/<MSSV>.jpg`, chạy mô hình
+> **Project đã làm phần này** trong `tools/build_face_vectors.py`, giải thích ở [bài 8](08-nhan-dien-khuon-mat.md).
+Viết script `python tools/build_face_vectors.py`: với mỗi sinh viên, đọc `image/students/<MSSV>.jpg`, chạy mô hình
 MobileFaceNet (bản TFLite giống app Android dùng), lưu vector vào `students.main_vector_image`.
 **Quan trọng:** dùng đúng 1 mô hình và đúng cách tiền xử lý (cắt mặt, resize, chuẩn hóa) ở cả script này và app Android,
 nếu không 2 vector sẽ không so sánh được với nhau.

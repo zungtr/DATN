@@ -52,12 +52,7 @@ QR_LIFETIME_SECONDS = 20
 IMAGE_DIR = PROJECT_DIR / "image"
 
 # ---------------- Nhận diện khuôn mặt (app Android) ----------------
-# Mô hình MobileFaceNet (bản TFLite của Qualcomm). App Android dùng ĐÚNG file này (chép vào app/src/main/assets).
-FACE_MODEL_FILE = PROJECT_DIR / "mobile_facenet-tflite-float" / "face_recognizer.tflite"
-
-# Bộ dò khuôn mặt YuNet của OpenCV, chỉ dùng trong script build_face_vectors.py để tìm 5 điểm mốc khuôn mặt trên ảnh gốc
-FACE_DETECTOR_FILE = BACKEND_DIR / "face_models" / "face_detection_yunet_2023mar.onnx"
-
+# Script tính vector khuôn mặt gốc từ ảnh đã tách sang thư mục tools/build_face_vectors.py.
 # Độ giống tối thiểu (cosine similarity, từ -1 đến 1) giữa khuôn mặt chụp trên điện thoại và vector gốc
 # để coi là cùng 1 người. Thử với ảnh thật: cùng 1 người khoảng 0.65 - 0.80, 2 người khác nhau dưới 0.30.
 # App Android lấy con số này từ API /api/student/me, nên chỉ cần sửa ở đây.

@@ -22,7 +22,7 @@
 3. [Tạo các file cấu hình Docker & Nginx (0 sửa logic chính)](#phần-3-tạo-các-file-cấu-hình-docker--nginx)
 4. [Thiết lập file `.env` kết nối DB – Backend – Frontend](#phần-4-thiết-lập-file-env-kết-nối-db--backend--frontend)
 5. [Khởi chạy Docker, chuyển Database & tạo Index PostgreSQL](#phần-5-khởi-chạy-docker-chuyển-database--tạo-index)
-6. [Thêm dữ liệu mới & cập nhật vector khuôn mặt vào DB Docker](#phần-6-thêm-dữ-liệu-mới--cập-nhật-vector-khuôn-mặt-vào-db-docker)
+6. [Cập nhật dữ liệu & ảnh từ máy cá nhân lên DB Docker](#phần-6-cập-nhật-dữ-liệu--ảnh-từ-máy-cá-nhân-lên-db-docker)
 7. [Bật HTTPS (SSL miễn phí) khi có tên miền](#phần-7-bật-https-ssl-miễn-phí-khi-có-tên-miền)
 8. [Cấu hình App Android trỏ về Backend trên VPS](#phần-8-cấu-hình-app-android-trỏ-về-backend-trên-vps)
 9. [Tổng hợp tối ưu đa truy cập cho quy mô tối đa ~1.000 SV](#phần-9-tổng-hợp-tối-ưu-đa-truy-cập-cho-quy-mô-tối-đa-1000-sv)
@@ -559,21 +559,22 @@ docker compose -f docker-compose.prod.yml logs -f backend   # Ctrl+C để thoá
 
 ### Bước 5.2. Chuyển Database (kèm vector `main_vector_image`) từ máy Windows lên VPS
 
-**[Trên máy cá nhân — PowerShell]** Mở PowerShell trên Windows, `cd` tới thư mục muốn lưu file tạm (vd `cd d:\HEDSPI`). Lệnh `pg_dump` sẽ hỏi mật khẩu PostgreSQL **trên máy bạn**, lệnh `scp` sẽ hỏi mật khẩu `root` **của VPS**:
+**[Trên máy cá nhân — PowerShell]** Máy bạn cài PostgreSQL 18 tại `E:\PostgreSQL\18\bin\pg_dump.exe` và đã bỏ mật khẩu ở local (`trust`), nên lệnh `pg_dump.exe` sẽ chạy thẳng **không hỏi mật khẩu** (chỉ lệnh `scp` hỏi mật khẩu `root` của VPS):
 
 ```powershell
 # [TRÊN MÁY WINDOWS - PowerShell]
-pg_dump -U postgres -h localhost -p 5432 -d hustattend --clean --if-exists --no-owner -f hustattend_dump.sql
-scp hustattend_dump.sql root@<IP_VPS>:/opt/hustattend/
+cd d:\HEDSPI\GraduationThesis\Main\hustattend
+& "E:\PostgreSQL\18\bin\pg_dump.exe" -U postgres -h localhost -p 5432 -d hustattend --clean --if-exists --no-owner -f hustattend_dump.sql
+scp .\hustattend_dump.sql root@<IP_VPS>:/opt/hustattend/
 ```
 
 **Giải thích các cờ của `pg_dump`:**
-- `-U postgres -h localhost -p 5432 -d hustattend`: đăng nhập user `postgres` vào DB `hustattend` trên máy cá nhân.
+- `-U postgres -h localhost -p 5432 -d hustattend`: đăng nhập user `postgres` vào DB `hustattend` trên máy cá nhân. *(Nếu cài trên máy khác có đặt mật khẩu thì lệnh sẽ hỏi mật khẩu PostgreSQL.)*
 - `--clean --if-exists`: tự chèn lệnh xóa bảng cũ nếu đã tồn tại trước khi nạp lại (chạy lại nhiều lần không báo trùng bảng).
 - `--no-owner`: bỏ thông tin chủ sở hữu cũ để tránh lỗi quyền khi nạp sang VPS.
-- `-f hustattend_dump.sql`: xuất kết quả ra file `hustattend_dump.sql`.
+- `-f hustattend_dump.sql`: xuất kết quả ra file `hustattend_dump.sql`. *(Sau khi `scp` xong, nên xóa file tạm này trên máy Windows bằng `Remove-Item .\hustattend_dump.sql` để không lỡ commit lên GitHub.)*
 
-*(Nếu PowerShell báo không nhận ra lệnh `pg_dump`, hãy gọi đường dẫn đầy đủ: `& "C:\Program Files\PostgreSQL\18\bin\pg_dump.exe" -U postgres -h localhost -p 5432 -d hustattend --clean --if-exists --no-owner -f hustattend_dump.sql`.)*
+*(Mẹo: nếu đổi sang máy khác không biết `pg_dump.exe` nằm đâu, chạy `Get-CimInstance Win32_Service | Where-Object Name -like "*postgres*" | Select-Object PathName` để xem thư mục cài — hoặc dùng **pgAdmin 4**: chuột phải database `hustattend` → **Backup...** → chọn Format **Plain**, đặt tên `hustattend_dump.sql`.)*
 
 **[Trên server — cửa sổ SSH]**
 
@@ -595,22 +596,47 @@ rm -f /opt/hustattend/hustattend_dump.sql
 - `-c "SELECT ..."`: chạy đúng 1 câu SQL kiểm tra rồi thoát ngay.
 - `rm -f /opt/hustattend/hustattend_dump.sql`: xóa file dump tạm sau khi nạp xong cho gọn và an toàn (`-f` không báo lỗi nếu file không tồn tại).
 
-*(Nếu muốn tạo mới dữ liệu mẫu thay vì chuyển dump: chạy `docker compose -f docker-compose.prod.yml exec backend python -m app.seed`, sau đó tính vector theo mục 6.2.)*
+*(Nếu muốn tạo mới dữ liệu mẫu thay vì chuyển dump: chạy `docker compose -f docker-compose.prod.yml exec backend python -m app.seed`, sau đó tính vector theo mục 6.1.)*
 
 ### Bước 5.3. Tạo 2 Index PostgreSQL tối ưu đa truy cập (0 sửa code)
 
-**[Trên server]**
+#### 1) Lý thuyết dễ hiểu: Index là gì và tại sao cần tạo?
+
+- **Index (chỉ mục)** trong PostgreSQL giống hệt **trang mục lục (xếp A–Z) của một cuốn sách dày**:
+  - **Không có Index (`Seq Scan` — quét cả bảng):** Muốn tìm dữ liệu, PostgreSQL phải đọc lần lượt từng dòng từ đầu đến cuối bảng (`O(N)`). Khi mới có vài chục dòng thì không thấy chậm, nhưng với **~1.000 sinh viên × nhiều lớp × 15 tuần** (hàng chục nghìn dòng điểm danh) và nhiều người cùng mở app/web một lúc, việc quét cả bảng sẽ làm tăng tải CPU và chậm phản hồi.
+  - **Có Index (`B-Tree Index` — cây tìm kiếm cân bằng):** PostgreSQL tra mục lục rồi nhảy thẳng tới đúng vài dòng cần lấy (`O(log N)`) trong vài mili-giây mà **không phải sửa bất kỳ dòng code Python nào**.
+- **Quy tắc quan trọng của Index nhiều cột (quy tắc "cột đứng đầu"):**
+  Khi một ràng buộc `UNIQUE(A, B)` tự sinh ra Index, PostgreSQL sắp xếp mục lục theo **`A` trước, rồi trong cùng `A` mới sắp theo `B`** (giống danh bạ xếp theo **Họ → Tên**). Nếu bạn chỉ tìm theo `B` (chỉ biết Tên mà không biết Họ), hoặc có cột khác kẹp giữa `A` và `C`, thì PostgreSQL **không tra nhanh bằng mục lục đó được**.
+
+#### 2) Tác dụng cụ thể của đúng 2 Index ta tạo thêm
+
+Trong `models.py`, PostgreSQL đã tự tạo Index cho các ràng buộc `UNIQUE`, nhưng thứ tự cột lại chưa khớp 2 truy vấn chạy nhiều nhất:
+
+1. **`idx_enrollments_student` trên `enrollments(student_id)`:**
+   - *Hiện có:* `UNIQUE (class_code, student_id)` — mục lục xếp theo **Mã lớp → Sinh viên**.
+   - *Khi sinh viên mở app Android* (xem thời khóa biểu, danh sách lớp): Backend truy vấn `WHERE student_id = ?` (chỉ biết sinh viên, chưa biết mã lớp) → **không dùng được** mục lục cũ, phải quét cả bảng `enrollments`.
+   - *Sau khi thêm Index này:* PostgreSQL có thêm mục lục xếp thẳng theo `student_id` → tra ngay tất cả các lớp của sinh viên đó.
+2. **`idx_attendances_class_date` trên `attendances(class_code, lesson_date)`:**
+   - *Hiện có:* `UNIQUE (class_code, student_id, lesson_date)` — cột `student_id` bị **kẹp ở giữa** `class_code` và `lesson_date`.
+   - *Khi giảng viên mở popup điểm danh buổi học* (và web tự làm mới mỗi 10 giây): Backend truy vấn `WHERE class_code = ? AND lesson_date = ?` (lấy toàn bộ sinh viên của buổi học đó). Vì `student_id` nằm chắn giữa, PostgreSQL phải duyệt qua **mọi buổi học từ đầu kỳ** của lớp đó để lọc ra đúng ngày `lesson_date`.
+   - *Sau khi thêm Index này:* Hai cột `(class_code, lesson_date)` đứng liền nhau trong mục lục → nhảy thẳng tới đúng danh sách sinh viên của buổi học hôm đó.
+
+*(Đánh đổi cần biết nếu giảng viên hỏi: Index giúp **đọc `SELECT` nhanh hơn rất nhiều**, đổi lại tốn thêm một ít dung lượng lưu mục lục và thao tác ghi `INSERT`/`UPDATE` chậm đi không đáng kể — vì vậy ta chỉ tạo đúng 2 Index cho 2 truy vấn dùng nhiều nhất, không tạo tràn lan cho mọi cột.)*
+
+#### 3) Trạng thái & câu lệnh dự phòng
+
+> **Tin vui — ĐÃ TÍCH HỢP SẴN:** Cả 2 Index trên đã được khai báo trực tiếp trong `backend/app/models.py` (và `database/schema.sql`) và đã tạo sẵn trong PostgreSQL máy local. Vì vậy khi bạn `pg_dump` từ máy Windows đẩy lên VPS ở Bước 5.2 (hoặc Phần 6), **file dump tự mang theo luôn 2 Index này** — bạn không cần gõ tay lại nữa!
+
+**[Trên server]** *(Giữ lại lệnh ở dạng chú thích `#` để tham khảo; chỉ bỏ dấu `#` chạy tay nếu bạn nạp từ 1 bản dump cũ chưa có sẵn Index):*
 
 ```bash
-docker compose -f docker-compose.prod.yml exec db psql -U postgres -d hustattend -c "
-  CREATE INDEX IF NOT EXISTS idx_enrollments_student ON enrollments(student_id);
-  CREATE INDEX IF NOT EXISTS idx_attendances_class_date ON attendances(class_code, lesson_date);
-"
+# docker compose -f docker-compose.prod.yml exec db psql -U postgres -d hustattend -c "
+#   CREATE INDEX IF NOT EXISTS idx_enrollments_student ON enrollments(student_id);
+#   CREATE INDEX IF NOT EXISTS idx_attendances_class_date ON attendances(class_code, lesson_date);
+# "
 ```
 
-- `CREATE INDEX IF NOT EXISTS`: tạo chỉ mục tăng tốc truy vấn; nếu đã tồn tại thì tự bỏ qua, không báo lỗi.
-- `idx_enrollments_student`: tăng tốc tra cứu lớp theo `student_id` (vì `UNIQUE (class_code, student_id)` đặt `class_code` đứng trước).
-- `idx_attendances_class_date`: tăng tốc tải điểm danh buổi học khi giảng viên mở popup và auto-refresh mỗi 10s.
+- `CREATE INDEX IF NOT EXISTS`: tạo mới chỉ mục; nếu chỉ mục đã tồn tại rồi thì tự bỏ qua, chạy lại nhiều lần không báo lỗi.
 
 ### Bước 5.4. Kiểm tra nhanh
 
@@ -631,132 +657,119 @@ Mở trình duyệt **trên máy cá nhân** vào `http://<IP_VPS>`, đăng nh�
 
 ---
 
-## Phần 6. Thêm dữ liệu mới & cập nhật vector khuôn mặt vào DB Docker
+## Phần 6. Cập nhật dữ liệu & ảnh từ máy cá nhân lên DB Docker
 
-Backend trên VPS chỉ đọc vector có sẵn từ DB (không cài OpenCV/LiteRT). Khi cần thêm sinh viên mới hoặc đổi ảnh chân dung, làm đúng 2 mục dưới đây:
+Backend trên VPS chỉ đọc vector khuôn mặt có sẵn trong DB (không cài OpenCV/LiteRT). Cách **đơn giản, dễ làm và đỡ gõ SQL phức tạp nhất** là: **sửa dữ liệu + tính vector ngay trên máy Windows của bạn rồi đẩy thẳng lên VPS**.
 
-### 6.1. Thêm sinh viên mới (`users` → `students` → `enrollments`)
+### 6.1. Quy trình chuẩn: Cập nhật trên máy Windows → Đẩy lên VPS
 
-**[Trên server]** *(Đứng tại `/opt/hustattend` — nếu chưa thì chạy `cd /opt/hustattend` trước.)*
+**Bước 1 — [Trên máy cá nhân] Sửa dữ liệu và thêm ảnh mới:**
+- Thêm/sửa sinh viên, giảng viên, lớp học ngay trên máy Windows theo cách bạn đã quen (sửa trong `backend/app/seed.py` hoặc sửa trực tiếp bằng **pgAdmin 4** ở máy local).
+- Nếu có sinh viên mới hoặc đổi ảnh chân dung, đặt ảnh rõ mặt vào thư mục `image/students/<MSSV>.jpg`.
 
-1. Sinh chuỗi `password_hash` bằng chính container `backend` (ví dụ mật khẩu mặc định là CCCD `001203099999`):
+**Bước 2 — [Trên máy cá nhân — PowerShell] Nạp dữ liệu local & tính vector khuôn mặt:**
 
-   ```bash
-   docker compose -f docker-compose.prod.yml exec backend \
-     python -c "from app.security import hash_password; print(hash_password('001203099999'))"
-   ```
-   *(Mượn môi trường Python trong container `backend` gọi hàm `hash_password` để mã hóa mật khẩu bằng bcrypt đúng chuẩn dự án.)*
+```powershell
+# (Chỉ chạy 2 dòng này nếu bạn vừa sửa backend/app/seed.py)
+cd d:\HEDSPI\GraduationThesis\Main\hustattend\backend
+.\.venv\Scripts\python.exe -m app.seed
 
-2. Copy chuỗi `$2b$12$...` vừa in ra, thay vào `<PASSWORD_HASH>` bên dưới (đồng thời sửa thông tin sinh viên và `class_code` lớp có thật — xem mã lớp trên web giảng viên), rồi chạy:
+# Tính vector khuôn mặt gốc cho ảnh mới (chạy ở thư mục gốc hustattend)
+cd d:\HEDSPI\GraduationThesis\Main\hustattend
+.\backend\.venv\Scripts\python.exe tools\build_face_vectors.py
+```
 
-   ```bash
-   docker compose -f docker-compose.prod.yml exec -T db psql -U postgres -d hustattend << 'SQL'
-   BEGIN;
+- Nếu chỉ đổi ảnh của **1 sinh viên cụ thể** (vd `20210012`), chạy nhanh hơn bằng: `.\backend\.venv\Scripts\python.exe tools\build_face_vectors.py 20210012`.
 
-   INSERT INTO users (id, username, password_hash, role, is_active)
-   VALUES (gen_random_uuid(), '20210099', '<PASSWORD_HASH>', 'STUDENT', TRUE);
+**Bước 3 — [Trên máy cá nhân — PowerShell] Đẩy thư mục ảnh & file Database mới lên VPS:**
 
-   INSERT INTO students (
-     id, user_id, student_code, full_name, gender, date_of_birth,
-     citizen_id, phone, school_email, personal_email,
-     training_unit, education_program, major, training_class, cohort,
-     photo_file, main_vector_image
-   )
-   VALUES (
-     gen_random_uuid(),
-     (SELECT id FROM users WHERE username = '20210099'),
-     '20210099', 'Nguyễn Minh Khoa', 'Nam', '2003-05-10',
-     '001203099999', '0912000099', 'khoa.nm210099@sis.hust.edu.vn', NULL,
-     'Trường CNTT&TT', 'Kỹ sư chính quy', 'Kỹ thuật Máy tính', 'KTMT.01-K66', 'K66',
-     '20210099.jpg', NULL
-   );
+```powershell
+cd d:\HEDSPI\GraduationThesis\Main\hustattend
 
-   INSERT INTO enrollments (class_code, student_id)
-   VALUES ('148001', (SELECT id FROM students WHERE student_code = '20210099'));
+# 1. Đẩy thư mục ảnh mới (nếu có thêm/đổi ảnh)
+scp -r .\image root@<IP_VPS>:/opt/hustattend/
 
-   COMMIT;
-   SQL
-   ```
-   *(Ý nghĩa: `BEGIN; ... COMMIT;` gói 3 câu `INSERT` thành 1 giao dịch — nếu 1 câu lỗi thì tự hủy hết, không để dữ liệu nửa vời; `gen_random_uuid()` nhờ PostgreSQL tự sinh mã UUID mới.)*
+# 2. Xuất toàn bộ database local (đã có sẵn vector) và gửi lên VPS
+& "E:\PostgreSQL\18\bin\pg_dump.exe" -U postgres -h localhost -p 5432 -d hustattend --clean --if-exists --no-owner -f hustattend_dump.sql
+scp .\hustattend_dump.sql root@<IP_VPS>:/opt/hustattend/
+Remove-Item .\hustattend_dump.sql
+```
 
-*(Nếu chỉ đổi ảnh chân dung cho sinh viên đã có thì bỏ qua mục 6.1, làm thẳng mục 6.2.)*
+**Bước 4 — [Trên server — cửa sổ SSH] Nạp đè vào DB Docker & kiểm tra:**
 
-### 6.2. Tính mới / cập nhật vector khuôn mặt bằng `tools/build_face_vectors.py` qua SSH Tunnel
+```bash
+cd /opt/hustattend
+docker compose -f docker-compose.prod.yml exec -T db psql -U postgres -d hustattend < hustattend_dump.sql
 
-1. Đặt ảnh rõ mặt vào `image/students/20210099.jpg` trên máy tính và copy lên VPS:
+docker compose -f docker-compose.prod.yml exec db psql -U postgres -d hustattend -c "
+  -- 2 Index đã có sẵn trong models.py nên pg_dump tự mang theo (chú thích lại để bỏ qua khi chạy):
+  -- CREATE INDEX IF NOT EXISTS idx_enrollments_student ON enrollments(student_id);
+  -- CREATE INDEX IF NOT EXISTS idx_attendances_class_date ON attendances(class_code, lesson_date);
+  SELECT count(*) AS tong_sv, count(main_vector_image) AS sv_co_vector FROM students;
+"
 
-   ```powershell
-   cd d:\HEDSPI\GraduationThesis\Main\hustattend
-   scp .\image\students\20210099.jpg root@<IP_VPS>:/opt/hustattend/image/students/
-   ```
-   *(Phải `cd` vào thư mục dự án trước rồi dùng `.\image\...` để tránh lỗi `Could not resolve hostname d` của `scp` trên Windows.)*
+rm -f /opt/hustattend/hustattend_dump.sql
+```
 
-2. **PowerShell 1 — Mở SSH Tunnel** (nối cổng `5433` máy bạn vào `127.0.0.1:5432` trên VPS; sau khi nhập mật khẩu, cửa sổ sẽ **đứng im không hiện gì — đó là bình thường, đừng tắt**):
+**Giải thích:**
+- Vì 2 Index đã nằm sẵn trong `models.py` (và PostgreSQL máy local), file `hustattend_dump.sql` tự mang theo sẵn 2 Index này lên VPS (không cần gõ tay lại).
+- **Lưu ý quan trọng:** cách này **ghi đè toàn bộ DB trên VPS bằng dữ liệu trên máy Windows** (các lượt điểm danh thử trước đó trên VPS sẽ được làm mới theo máy local — rất tiện khi chuẩn bị dữ liệu demo sạch cho đồ án).
 
-   ```powershell
-   ssh -N -L 5433:127.0.0.1:5432 root@<IP_VPS>
-   ```
-   *(Giải thích: `-N` không mở dòng lệnh từ xa, chỉ giữ đường hầm SSH; `-L 5433:127.0.0.1:5432` nối cổng `5433` trên máy Windows của bạn thẳng vào cổng `5432` nội bộ trên VPS.)*
-
-3. **PowerShell 2 — Chạy script trên máy Windows** (đứng tại thư mục gốc `hustattend`):
-
-   ```powershell
-   $env:DATABASE_URL = "postgresql+psycopg2://postgres:<MAT_KHAU_DB_MANH>@127.0.0.1:5433/hustattend"
-
-   # Chỉ tính/cập nhật cho 1 hoặc vài MSSV:
-   .\backend\.venv\Scripts\python.exe tools\build_face_vectors.py 20210099
-
-   # Hoặc tính lại cho tất cả sinh viên có ảnh:
-   # .\backend\.venv\Scripts\python.exe tools\build_face_vectors.py
-   ```
-   *(`$env:DATABASE_URL = ...` đặt biến môi trường tạm thời chỉ trong cửa sổ PowerShell này để script kết nối qua cổng tunnel `5433`, không ghi đè file `backend/.env`. Trên máy tính mới chưa cài OpenCV/LiteRT thì cài trước bằng `pip install -r tools\requirements.txt`.)*
-
-4. **Đóng SSH Tunnel (`Ctrl+C` ở cửa sổ 1)** và kiểm tra trên VPS vector đã đủ **128 số**:
-
-   ```bash
-   docker compose -f docker-compose.prod.yml exec db psql -U postgres -d hustattend -c "
-     SELECT student_code, full_name, array_length(main_vector_image, 1) AS so_chieu_vector
-     FROM students WHERE student_code = '20210099';
-   "
-   ```
-
-### 6.3. Tạo buổi học thử hoặc thêm lớp học mới trên VPS
+### 6.2. Hai lệnh tiện ích nhanh trực tiếp trên VPS (không cần đẩy lại DB)
 
 **[Trên server]** *(Đứng tại `/opt/hustattend`.)*
 
-- **Tạo buổi học demo ngay hôm nay:**
+- **Tạo 1 buổi học demo ngay hôm nay trên VPS** để test check-in / check-out luôn:
 
   ```bash
   docker compose -f docker-compose.prod.yml exec backend python -m app.demo_lesson
   ```
-  *(Chạy script `backend/app/demo_lesson.py` có sẵn để tạo 1 buổi học demo ngay thời điểm hiện tại.)*
 
-- **Thêm lớp học / lịch học mới** (sửa `term_code`, `course_code`, `instructor_code`, `room_code` cho đúng dữ liệu có thật trong DB):
+- **Mở giao diện gõ SQL ngắn gọn ngay trên VPS** (nếu muốn kiểm tra nhanh bảng dữ liệu):
 
   ```bash
-  docker compose -f docker-compose.prod.yml exec -T db psql -U postgres -d hustattend << 'SQL'
-  INSERT INTO class_schedules (
-    class_code, term_code, course_code, instructor_id, room_code,
-    class_type, weekday, start_time, end_time
-  )
-  VALUES (
-    '148099', '20261', 'ET4020',
-    (SELECT id FROM instructors WHERE instructor_code = 'GV1001'),
-    'D9-301', 'LT', 2, '09:20:00', '11:45:00'
-  );
-  SQL
+  docker exec -it hustattend-db-1 psql -U postgres -d hustattend
   ```
+  *(Khi dấu nhắc đổi thành `hustattend=#`, bạn gõ SQL bình thường như `\dt` để xem bảng, `SELECT student_code, full_name FROM students;` để xem sinh viên; xem xong gõ `\q` rồi Enter để thoát.)*
 
 ---
 
 ## Phần 7. Bật HTTPS (SSL miễn phí) khi có tên miền
 
-| Tình huống | Cách dùng | Ghi chú |
-|---|---|---|
-| **Chưa có tên miền** | Dùng `http://<IP_VPS>` | App Android đã bật `usesCleartextTraffic="true"` nên chạy được ngay. |
-| **Đã có tên miền** | Trỏ DNS bản ghi `A` về `<IP_VPS>` và xin SSL bằng Certbot | Khuyên dùng khi bảo vệ/chạy thật để mã hóa mật khẩu, JWT & GPS trên 4G. |
+| Tình huống           | Cách dùng                                                 | Ghi chú                                                                                        |
+| -------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Chưa có tên miền** | Dùng `http://<IP_VPS>`                                    | App Android đã bật `usesCleartextTraffic="true"` nên chạy được ngay, **có thể bỏ qua Phần 7**. |
+| **Đã có tên miền**   | Trỏ DNS bản ghi `A` về `<IP_VPS>` và xin SSL bằng Certbot | Khuyên dùng khi bảo vệ/chạy thật để mã hóa mật khẩu, JWT & GPS trên 4G.                        |
 
-**[Trên server]** Tạm dừng `nginx`, xin chứng chỉ SSL (xong bước này lệnh `up -d` ở cuối sẽ bật lại `nginx`):
+### 7.1. Cách Tắt / Mở / Khởi động lại Nginx trong Docker (đọc trước cho dễ hiểu)
+
+Nginx đang chạy trong 1 container Docker tên là `nginx`. Mọi lệnh điều khiển nó đều gõ **[Trên server]** tại thư mục `/opt/hustattend`:
+
+| Bạn muốn làm gì? | Lệnh chạy **[Trên server]** tại `/opt/hustattend` | Khi nào dùng? |
+|---|---|---|
+| **Kiểm tra Nginx đang bật hay tắt** | `docker compose -f docker-compose.prod.yml ps` | Nhìn dòng `hustattend-nginx-1`: `Up` = đang bật, `Exited` = đang tắt |
+| **Tắt tạm Nginx** | `docker compose -f docker-compose.prod.yml stop nginx` | Dùng trước khi xin/gia hạn SSL để nhường cổng `80` cho Certbot |
+| **Bật lại Nginx** (nếu vừa `stop`) | `docker compose -f docker-compose.prod.yml start nginx` | Bật lại đúng container Nginx cũ (không đổi cổng/volume) |
+| **Khởi động lại Nginx** | `docker compose -f docker-compose.prod.yml restart nginx` | Dùng sau khi bạn chỉ sửa nội dung file `nginx/nginx.conf` |
+| **Áp dụng cấu hình mới & bật Nginx** | `docker compose -f docker-compose.prod.yml up -d` | Dùng sau khi sửa `docker-compose.prod.yml` (vd mở thêm cổng `443`) hoặc sửa `.env` |
+
+### 7.2. Bước 1 — Trỏ tên miền về IP VPS
+
+1. Đăng nhập trang quản lý nơi bạn mua tên miền (vd Namecheap, Cloudflare, Tenten, PA Việt Nam...).
+2. Vào mục **Quản lý DNS** → thêm bản ghi loại **`A`**:
+   - **Host / Name:** `@`
+   - **Value / IP:** `<IP_VPS>`
+3. Kiểm tra **[Trên máy cá nhân — PowerShell]** bằng lệnh:
+   ```powershell
+   ping tenmien-cua-ban.com
+   ```
+   Khi thấy dòng `Pinging tenmien-cua-ban.com [<IP_VPS>]` hiện đúng IP VPS của bạn (thường chờ 1–10 phút sau khi trỏ DNS) mới làm tiếp Bước 2.
+
+### 7.3. Bước 2 — Tắt tạm Nginx và xin chứng chỉ SSL miễn phí (Certbot)
+
+> **Vì sao phải tắt tạm Nginx?** Cổng `80` trên VPS chỉ cho **1 chương trình dùng tại 1 thời điểm**. Hiện container `nginx` đang giữ cổng `80`, nên phải `stop nginx` vài giây để `certbot` mượn cổng `80` xác minh với Let's Encrypt rằng bạn là chủ tên miền.
+
+**[Trên server]** chạy lần lượt:
 
 ```bash
 apt install -y certbot
@@ -767,49 +780,126 @@ certbot certonly --standalone -d tenmien-cua-ban.com --agree-tos -m email-cua-ba
 
 **Giải thích từng lệnh:**
 - `apt install -y certbot`: cài công cụ xin chứng chỉ SSL miễn phí của Let's Encrypt.
-- `stop nginx`: tạm dừng container `nginx` để nhường cổng `80` cho Certbot xác minh bạn là chủ tên miền.
-- `certbot certonly --standalone ...`: chỉ lấy file chứng chỉ (`certonly`), tự mở tạm web server ở cổng `80` (`--standalone`), đăng ký cho tên miền (`-d`), đồng ý điều khoản (`--agree-tos`), gắn email nhận cảnh báo hết hạn (`-m`) và chạy tự động không hỏi lại (`--non-interactive`).
+- `docker compose -f docker-compose.prod.yml stop nginx`: **tắt tạm Nginx** để trống cổng `80`.
+- `certbot certonly --standalone ...`: tự mở tạm web server ở cổng `80` để xác minh tên miền (`-d`), đồng ý điều khoản (`--agree-tos`), gắn email nhận thông báo (`-m`) và không hỏi lại (`--non-interactive`).
 
-**[Trên server]** Mở sửa 2 file bằng `nano` (xem cách lưu/thoát ở đầu Phần 3) — *hoặc sửa ngay trên máy Windows rồi `git push`/`scp` lên như Cách 2 ở Phần 3 & Phần 4 (nếu sửa `.env` trên Windows thì nhớ chạy `sed -i 's/\r$//' /opt/hustattend/.env` trên server)*:
+Khi thấy dòng **`Successfully received certificate`** là thành công (2 file chứng chỉ đã nằm sẵn trong `/etc/letsencrypt/live/tenmien-cua-ban.com/`).
 
-1. `nano /opt/hustattend/docker-compose.prod.yml` — bổ sung vào service `nginx`:
+*(Nếu lỡ bị lỗi ở bước này và bạn muốn bật lại Web chạy tạm bằng HTTP ngay, chỉ cần gõ `docker compose -f docker-compose.prod.yml start nginx`.)*
+
+### 7.4. Bước 3 — Cập nhật 3 file cấu hình để bật HTTPS
+
+Bạn có thể sửa `docker-compose.prod.yml` và `nginx/nginx.conf` ngay **trên máy Windows bằng VS Code** rồi `git push` → `git pull` trên VPS (khuyên dùng cho dễ nhìn), sau đó sửa `.env` bằng `nano` trên VPS.
+
+**1. Sửa khối `nginx:` trong `docker-compose.prod.yml`** (thêm cổng `"443:443"` và gắn thư mục chứng chỉ `/etc/letsencrypt`):
 
 ```yaml
+  # 3. Container Nginx (Reverse Proxy + Vue Frontend tĩnh)
+  nginx:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      - backend
+    networks:
+      - hustattend_net
 ```
 
-2. `nano /opt/hustattend/nginx/nginx.conf` — sửa đầu file:
+**Giải thích 2 dòng mới thêm:**
+- `- "443:443"`: cổng **`443`** là **cổng chuẩn mặc định toàn cầu của HTTPS** (giống như cổng `80` là cổng mặc định của HTTP). Khi trình duyệt hoặc App Android gọi `https://tenmien-cua-ban.com` mà không ghi số cổng, máy tự động gọi vào cổng `443` → dòng này nối cổng `443` của VPS vào cổng `443` bên trong container `nginx`.
+- `- /etc/letsencrypt:/etc/letsencrypt:ro`: vì `certbot` chạy trực tiếp trên Ubuntu (bên ngoài Docker), cặp file chứng chỉ SSL nằm ở thư mục `/etc/letsencrypt` trên VPS. Container `nginx` là một "hộp kín" không tự nhìn thấy file bên ngoài VPS → dòng này gắn (mount) thư mục đó vào trong container ở chế độ **chỉ đọc** (`:ro` = read-only) để Nginx đọc được chứng chỉ mà không vô tình sửa hỏng nó.
+
+**2. Thay toàn bộ nội dung file `nginx/nginx.conf`** (nhớ thay **4 chỗ `tenmien-cua-ban.com`** bằng tên miền thật của bạn):
 
 ```nginx
+# Khối 1: Ai gõ http:// sẽ tự chuyển sang https://
 server {
     listen 80;
     server_name tenmien-cua-ban.com;
     return 301 https://$host$request_uri;
 }
 
+# Khối 2: Chạy chính bằng HTTPS ở cổng 443
 server {
-    listen 443 ssl http2;
+    listen 443 ssl;
+    http2 on;
     server_name tenmien-cua-ban.com;
+
     ssl_certificate     /etc/letsencrypt/live/tenmien-cua-ban.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/tenmien-cua-ban.com/privkey.pem;
-    # ... giữ nguyên gzip và 3 block location /api/, /images/, / ...
+
+    client_max_body_size 10m;
+
+    gzip on;
+    gzip_min_length 1024;
+    gzip_comp_level 5;
+    gzip_types text/plain text/css application/json application/javascript text/xml image/svg+xml;
+
+    location /api/ {
+        proxy_pass http://backend:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 60s;
+    }
+
+    location /images/ {
+        proxy_pass http://backend:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        root /usr/share/nginx/html;
+        index index.html;
+        try_files $uri $uri/ /index.html;
+    }
 }
 ```
 
-- `return 301 https://$host$request_uri;`: tự động chuyển hướng mọi truy cập `http://` sang `https://` giữ nguyên đường dẫn.
-- `ssl_certificate` và `ssl_certificate_key`: trỏ tới 2 file chứng chỉ vừa xin ở trên (đã mount từ `/etc/letsencrypt` trên VPS vào container `nginx`).
+**Giải thích các dòng HTTPS mới thêm:**
+- **Khối 1 (`listen 80;` + `return 301 https://$host$request_uri;`):** vẫn giữ cổng `80` mở để ai lỡ gõ `http://...` (thiếu chữ `s`) thì Nginx tự động chuyển hướng vĩnh viễn (`301`) sang `https://...`, giữ nguyên tên miền (`$host`) và đường dẫn phía sau (`$request_uri`).
+- **`listen 443 ssl;` và `http2 on;`:** bật Nginx nghe kết nối HTTPS có mã hóa ở cổng `443` và bật giao thức HTTP/2 giúp tải trang web nhanh hơn.
+- **`ssl_certificate /etc/letsencrypt/live/.../fullchain.pem;`:** đây là **"thẻ chứng minh danh tính công khai"** (gồm chứng chỉ tên miền + chuỗi xác nhận của Let's Encrypt) mà Nginx gửi cho trình duyệt / App Android xem để tin cậy server và hiện ổ khóa bảo mật.
+- **`ssl_certificate_key /etc/letsencrypt/live/.../privkey.pem;`:** đây là **"chìa khóa bí mật riêng"** chỉ giữ kín trên VPS, dùng để giải mã và ký xác thực kết nối HTTPS (tuyệt đối không chia sẻ file này cho ai).
+- **Vì sao đường dẫn lại là `/etc/letsencrypt/live/<tên-miền>/`?** `certbot` luôn tự tạo sẵn thư mục `live/<tên-miền>/` chứa liên kết trỏ tới cặp chứng chỉ **mới nhất** — nhờ vậy sau 90 ngày khi bạn chạy `certbot renew` để gia hạn, đường dẫn trong `nginx.conf` không bao giờ phải sửa lại!
 
-3. `nano /opt/hustattend/.env` — đổi `FRONTEND_URL=https://tenmien-cua-ban.com`, rồi chạy **[Trên server]**:
+**3. Sửa dòng `FRONTEND_URL` trong `/opt/hustattend/.env` [Trên server]:**
+- Chạy `nano /opt/hustattend/.env` → đổi thành `FRONTEND_URL=https://tenmien-cua-ban.com` (không có `/` ở cuối) → bấm `Ctrl+O` → Enter để lưu → `Ctrl+X` để thoát.
+
+### 7.5. Bước 4 — Bật lại Nginx kèm HTTPS & kiểm tra
+
+**[Trên server]** (nếu bạn vừa sửa 2 file ở Bước 3 trên máy Windows và đã `git push` thì nhớ chạy `git pull` trước):
 
 ```bash
+cd /opt/hustattend
+git pull   # bỏ qua dòng này nếu bạn sửa file trực tiếp trên VPS bằng nano
 docker compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml ps
 ```
-*(Khởi động lại `nginx` kèm cổng `443` và chứng chỉ SSL mới.)*
+
+- **Vì sao dùng `up -d` mà không dùng `start nginx`?** Vì `start nginx` chỉ bật lại container cũ (chưa mở cổng `443` và chưa gắn `/etc/letsencrypt`). Còn **`up -d`** thấy file cấu hình đã đổi nên **tự tạo lại container `nginx` mới rồi bật lên luôn** (kèm khởi động lại `backend` với `FRONTEND_URL` mới).
+- **3 dấu hiệu chắc chắn Nginx đã bật lại kèm HTTPS:**
+  1. Ngay khi chạy `up -d`: hiện dòng `✔ Container hustattend-nginx-1 Started`.
+  2. Trong bảng `ps`: dòng `hustattend-nginx-1` có `STATUS` là **`Up ...`** và cột `PORTS` có đủ cả `0.0.0.0:80->80/tcp` lẫn **`0.0.0.0:443->443/tcp`**.
+  3. Mở trình duyệt trên máy cá nhân vào **`https://tenmien-cua-ban.com`** thấy trang web mở bình thường và thanh địa chỉ hiện biểu tượng ổ khóa bảo mật!
+
+*(Lưu ý sau 90 ngày khi chứng chỉ SSL sắp hết hạn, gia hạn lại bằng đúng 3 dòng **[Trên server]**:)*
+
+```bash
+cd /opt/hustattend
+docker compose -f docker-compose.prod.yml stop nginx
+certbot renew
+docker compose -f docker-compose.prod.yml start nginx
+```
 
 ---
 
@@ -853,13 +943,13 @@ Cài `android\app\build\outputs\apk\debug\app-debug.apk`, rút cáp USB, bật *
 
 Với tối đa **~1.000 sinh viên cùng ca học**, đỉnh tải thực tế (khi quét QR trong 20 giây) khoảng **~50 req/s** — bộ cấu hình ở Phần 3–5 đã đáp ứng tốt mà **0 cần sửa logic nghiệp vụ**:
 
-| Tầng | Cơ chế | Tác dụng |
-|---|---|---|
+| Tầng                        | Cơ chế                                                           | Tác dụng                                                                 |
+| --------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | **Thiết bị biên (Android)** | Chạy MobileFaceNet + căn chỉnh 5 điểm mốc + cosine ngay trên máy | Server không nhận ảnh, không chạy AI; mỗi request chỉ vài trăm byte JSON |
-| **Android (`Api.kt`)** | `connectTimeout = 10s`, `readTimeout = 30s` (có sẵn) | Chịu được nhịp xếp hàng ngắn lúc cao điểm quét QR |
-| **Nginx (Docker)** | `gzip on`, `proxy_read_timeout 60s` | Nén JSON/Web 3–5 lần cho 4G, không ngắt sớm khi request đang chờ |
-| **Backend (Uvicorn)** | `--workers 2` (khớp 2 vCore) | **80 luồng AnyIO song song**, tối đa 30 kết nối DB mặc định |
-| **PostgreSQL (Docker)** | `shared_buffers=256MB`, `UNIQUE` constraint + 2 Index bổ sung | Chống ghi trùng, tăng tốc thời khóa biểu và popup giảng viên |
+| **Android (`Api.kt`)**      | `connectTimeout = 10s`, `readTimeout = 30s` (có sẵn)             | Chịu được nhịp xếp hàng ngắn lúc cao điểm quét QR                        |
+| **Nginx (Docker)**          | `gzip on`, `proxy_read_timeout 60s`                              | Nén JSON/Web 3–5 lần cho 4G, không ngắt sớm khi request đang chờ         |
+| **Backend (Uvicorn)**       | `--workers 2` (khớp 2 vCore)                                     | **80 luồng AnyIO song song**, tối đa 30 kết nối DB mặc định              |
+| **PostgreSQL (Docker)**     | `shared_buffers=256MB`, `UNIQUE` constraint + 2 Index bổ sung    | Chống ghi trùng, tăng tốc thời khóa biểu và popup giảng viên             |
 
 ### Hai chỉnh sửa nhỏ **tùy chọn** (1 dòng mỗi chỗ, không bắt buộc)
 

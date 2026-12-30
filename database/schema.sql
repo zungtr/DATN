@@ -126,6 +126,7 @@ CREATE TABLE attendances (
 	FOREIGN KEY(student_id) REFERENCES students (id), 
 	FOREIGN KEY(updated_by_user_id) REFERENCES users (id)
 );
+CREATE INDEX idx_attendances_class_date ON attendances (class_code, lesson_date);
 
 CREATE TABLE checkout_qr_codes (
 	id SERIAL NOT NULL, 
@@ -150,6 +151,7 @@ CREATE TABLE enrollments (
 	FOREIGN KEY(class_code) REFERENCES class_schedules (class_code), 
 	FOREIGN KEY(student_id) REFERENCES students (id)
 );
+CREATE INDEX idx_enrollments_student ON enrollments (student_id);
 
 CREATE TABLE attendance_histories (
 	id SERIAL NOT NULL, 

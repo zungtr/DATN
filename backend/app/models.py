@@ -39,6 +39,7 @@ from sqlalchemy import (
     DateTime,
     Float,
     ForeignKey,
+    Index,
     Integer,
     SmallInteger,
     String,
@@ -216,6 +217,8 @@ class Enrollment(Base):
 
     __table_args__ = (
         UniqueConstraint("class_code", "student_id", name="uq_enrollments_class_student"),
+        # Tăng tốc tra cứu danh sách lớp theo sinh viên (WHERE student_id = ?)
+        Index("idx_enrollments_student", "student_id"),
     )
 
 
@@ -266,6 +269,8 @@ class Attendance(Base):
     __table_args__ = (
         UniqueConstraint("class_code", "student_id", "lesson_date", name="uq_attendances_lesson_student"),
         CheckConstraint("status IN ('PRESENT', 'LATE', 'ABSENT', 'EXCUSED')", name="ck_attendances_status"),
+        # Tăng tốc lấy điểm danh của cả buổi học (WHERE class_code = ? AND lesson_date = ?)
+        Index("idx_attendances_class_date", "class_code", "lesson_date"),
     )
 
 

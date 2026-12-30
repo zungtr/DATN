@@ -12,7 +12,7 @@ services:
       # Image postgres:18 khuyến nghị mount vào /var/lib/postgresql
       - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -49,8 +49,10 @@ services:
     ports:
       - "80:80"
       # Khi bật HTTPS (Phần 7), mở thêm "443:443" và mount /etc/letsencrypt
+      - "443:443"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
     depends_on:
       - backend
     networks:

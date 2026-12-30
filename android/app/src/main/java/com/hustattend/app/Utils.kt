@@ -350,7 +350,6 @@ fun addInfoRow(activity: Activity, container: ViewGroup, label: String, value: S
  */
 fun showError(activity: Activity, error: Exception) {
     if (error is ApiException && error.code == 401 && Api.isLoggedIn()) {
-        cancelAllAlarms(activity)
         Api.logout()
         Toast.makeText(activity, error.message, Toast.LENGTH_LONG).show()
         val intent = Intent(activity, LoginActivity::class.java)

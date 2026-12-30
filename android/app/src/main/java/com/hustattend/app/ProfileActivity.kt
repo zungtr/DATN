@@ -22,7 +22,6 @@ class ProfileActivity : AppCompatActivity() {
         setupBottomBar(this, "profile")
 
         findViewById<Button>(R.id.logout_button).setOnClickListener {
-            cancelAllAlarms(this)
             Api.logout()
             val intent = Intent(this, LoginActivity::class.java)
             intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -57,10 +56,10 @@ class ProfileActivity : AppCompatActivity() {
         addInfoRow(this, box, "Lớp đào tạo", student.trainingClass)
         addInfoRow(this, box, "Khóa", student.cohort)
 
-        var faceText = "Chưa có (liên hệ phòng đào tạo)"
+       /* var faceText = "Chưa có (liên hệ phòng đào tạo)"
         if (student.faceVector != null) {
             faceText = "Đã có"
         }
-        addInfoRow(this, box, "Dữ liệu khuôn mặt gốc", faceText)
+        addInfoRow(this, box, "Dữ liệu khuôn mặt gốc", faceText) */
     }
 }

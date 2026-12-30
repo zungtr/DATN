@@ -12,13 +12,6 @@
     <!-- Lấy vị trí GPS (phải xin cả 2 quyền, người dùng chọn "chính xác" thì mới có FINE) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- Hiện thông báo điểm danh (Android 13 trở lên phải xin quyền này) -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Hẹn giờ thông báo đúng lúc mở check-in / check-out -->
-    <uses-permission
-        android:name="android.permission.SCHEDULE_EXACT_ALARM"
-        android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
 
     <!-- App vẫn cài được trên máy không có camera (để xem thời khóa biểu) -->
     <uses-feature
@@ -55,11 +48,6 @@
         <activity android:name=".LeaveActivity" android:screenOrientation="portrait" />
         <activity android:name=".ProfileActivity" android:screenOrientation="portrait" />
         <activity android:name=".AttendanceActivity" android:screenOrientation="portrait" />
-
-        <!-- Nhận báo thức đã hẹn giờ rồi hiện thông báo điểm danh (Notifications.kt) -->
-        <receiver
-            android:name=".AlarmReceiver"
-            android:exported="false" />
 
         <!-- Màn hình quét QR của thư viện ZXing: khóa màn hình dọc cho giống các màn hình khác -->
         <activity

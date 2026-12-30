@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Ô NHỎ HIỆN CHI TIẾT ĐIỂM DANH khi bấm vào biểu tượng trạng thái của 1 sinh viên:
-// thời gian ghi nhận, giờ check-in, giờ check-out, lý do xin nghỉ, minh chứng, người sửa.
+// giờ check-in, giờ check-out (hoặc thời gian gửi, lý do xin nghỉ, minh chứng) và người ghi nhận.
 // Ô được đặt ngay dưới nút vừa bấm (anchor là vị trí của nút đó trên màn hình).
 import { computed } from 'vue'
 import type { LessonStudentRow } from '../types'
@@ -22,6 +22,18 @@ const position = computed(() => {
 })
 
 const info = computed(() => props.row.attendance)
+
+const checkOutText = computed(() => {
+  if (info.value?.check_out_time) return formatDateTime(info.value.check_out_time)
+  if (props.row.status === 'CHECKED_IN') return 'Chưa check-out'
+  return 'Không thực hiện'
+})
+
+const recorderText = computed(() => {
+  if (info.value?.updated_by_name) return info.value.updated_by_name
+  if (props.row.status === 'ABSENT') return null
+  return 'Sinh viên (qua app)'
+})
 </script>
 
 <template>
@@ -37,38 +49,37 @@ const info = computed(() => props.row.attendance)
           </div>
         </div>
 
-        <p v-if="info === null && row.status === 'ABSENT'" class="text-slate-500">
-          Sinh viên không điểm danh buổi này nên hệ thống tính là vắng không phép.
-        </p>
-        <p v-else-if="info === null" class="text-slate-500">Sinh viên chưa điểm danh buổi này.</p>
+        <p v-if="row.status === null" class="text-slate-500">Sinh viên chưa điểm danh buổi này.</p>
+
+        <dl v-else-if="row.status === 'EXCUSED'" class="grid grid-cols-[110px_1fr] gap-x-2 gap-y-1.5">
+          <template v-if="info">
+            <dt class="text-slate-500">Thời gian gửi</dt>
+            <dd class="font-medium text-slate-800">{{ formatDateTime(info.recorded_at) }}</dd>
+          </template>
+          <dt class="text-slate-500">Lý do xin nghỉ</dt>
+          <dd class="font-medium break-words text-slate-800">{{ info?.leave_reason ?? '—' }}</dd>
+          <dt class="text-slate-500">Minh chứng</dt>
+          <dd>
+            <a v-if="info?.leave_evidence_url" :href="info.leave_evidence_url" target="_blank" rel="noopener noreferrer" class="font-medium text-link underline">Xem minh chứng</a>
+            <span v-else class="text-slate-400">Không có</span>
+          </dd>
+          <dt class="text-slate-500">Người ghi nhận</dt>
+          <dd class="font-medium text-slate-800">{{ recorderText }}</dd>
+        </dl>
 
         <dl v-else class="grid grid-cols-[110px_1fr] gap-x-2 gap-y-1.5">
-          <dt class="text-slate-500">Ghi nhận lúc</dt>
-          <dd class="font-medium text-slate-800">{{ formatDateTime(info.recorded_at) }}</dd>
-
-          <!-- Chỉ hiện lý do, minh chứng khi kết quả đang là "Vắng có phép".
-               Nếu giảng viên sửa sang kết quả khác thì ẩn đi (dữ liệu vẫn giữ trong database) -->
-          <template v-if="row.status === 'EXCUSED'">
-            <dt class="text-slate-500">Lý do xin nghỉ</dt>
-            <dd class="font-medium break-words text-slate-800">{{ info.leave_reason ?? '—' }}</dd>
-            <dt class="text-slate-500">Minh chứng</dt>
-            <dd>
-              <a v-if="info.leave_evidence_url" :href="info.leave_evidence_url" target="_blank" rel="noopener noreferrer" class="font-medium text-link underline">Xem minh chứng</a>
-              <span v-else class="text-slate-400">Không có</span>
-            </dd>
+          <dt class="text-slate-500">Check-in</dt>
+          <dd class="font-medium" :class="info?.check_in_time ? 'text-slate-800' : 'text-slate-400'">
+            {{ info?.check_in_time ? formatDateTime(info.check_in_time) : 'Không thực hiện' }}
+          </dd>
+          <dt class="text-slate-500">Check-out</dt>
+          <dd class="font-medium" :class="info?.check_out_time ? 'text-slate-800' : 'text-slate-400'">
+            {{ checkOutText }}
+          </dd>
+          <template v-if="recorderText">
+            <dt class="text-slate-500">Người ghi nhận</dt>
+            <dd class="font-medium text-slate-800">{{ recorderText }}</dd>
           </template>
-
-          <template v-if="info.check_in_time">
-            <dt class="text-slate-500">Check-in</dt>
-            <dd class="font-medium text-slate-800">{{ formatDateTime(info.check_in_time) }}</dd>
-            <dt class="text-slate-500">Check-out</dt>
-            <dd class="font-medium" :class="info.check_out_time ? 'text-slate-800' : 'text-red-600'">
-              {{ info.check_out_time ? formatDateTime(info.check_out_time) : 'Chưa check-out' }}
-            </dd>
-          </template>
-
-          <dt class="text-slate-500">Người ghi nhận</dt>
-          <dd class="font-medium text-slate-800">{{ info.updated_by_name ?? 'Sinh viên (qua app)' }}</dd>
         </dl>
       </div>
     </div>

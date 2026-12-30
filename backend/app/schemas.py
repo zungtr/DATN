@@ -31,6 +31,10 @@ class MeResponse(BaseModel):
     username: str
     full_name: str
     academic_title: Optional[str]
+    gender: str
+    date_of_birth: date
+    phone: str
+    email: str
     department: str
     is_admin: bool
 

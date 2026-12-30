@@ -5,17 +5,24 @@ import { useRouter } from 'vue-router'
 import { auth, getDisplayName, logout } from '../auth'
 import { now } from '../clock'
 import { formatDate, initials, vnDateOf, WEEKDAY_NAMES, weekdayOf } from '../utils'
+import InstructorProfileModal from './InstructorProfileModal.vue'
 import LogoMark from './LogoMark.vue'
 
 defineProps<{ currentWeek: number | null }>()
 const router = useRouter()
 
 const menuOpen = ref(false)
+const profileOpen = ref(false)
 
 const todayText = computed(() => {
   const today = vnDateOf(now.value)
   return WEEKDAY_NAMES[weekdayOf(today)] + ', ' + formatDate(today)
 })
+
+function openProfile() {
+  menuOpen.value = false
+  profileOpen.value = true
+}
 
 function handleLogout() {
   logout()
@@ -28,7 +35,7 @@ function handleLogout() {
     <!-- Dải đỏ phía trên -->
     <div class="border-t-4 border-slate-700 bg-brand-600 text-white">
       <div class="mx-auto flex h-10 max-w-[1440px] items-center justify-end gap-x-5 px-4 text-sm sm:h-12 sm:px-6 sm:text-[15px]">
-        <span class="hidden font-semibold sm:inline">HUSTAttend</span>
+        
         <span class="font-medium">{{ todayText }}</span>
         <span v-if="currentWeek" class="rounded bg-yellow-400 px-2 py-0.5 text-xs font-bold text-brand-800 sm:text-sm">Tuần {{ currentWeek }}</span>
       </div>
@@ -41,8 +48,8 @@ function handleLogout() {
       </div>
       <div class="w-[100px] shrink-0" />
       <div class="min-w-0 flex-1">
-        <div class="truncate text-lg font-bold text-brand-600 sm:text-xl">Thời khóa biểu giảng dạy</div>
-        <div class="hidden truncate text-sm text-slate-500 sm:block">Hệ thống điểm danh HUSTAttend · Đại học Bách khoa Hà Nội</div>
+        <div class="truncate text-lg font-bold text-brand-600 sm:text-xl">Đại học Bách khoa Hà Nội</div>
+        <div class="hidden truncate text-sm text-slate-500 sm:block">Hệ thống điểm danh HUSTAttend</div>
       </div>
 
       <!-- Tên người dùng, bấm vào để mở menu -->
@@ -61,9 +68,12 @@ function handleLogout() {
             {{ auth.me?.department }}
             <span v-if="auth.me?.is_admin" class="ml-1 rounded bg-brand-100 px-1.5 py-0.5 font-semibold text-brand-700">Admin</span>
           </div>
+          <button class="block w-full px-4 py-2 text-left text-slate-700 hover:bg-slate-100" @click="openProfile">Thông tin cá nhân</button>
           <button class="block w-full px-4 py-2 text-left text-brand-600 hover:bg-brand-50" @click="handleLogout">Đăng xuất</button>
         </div>
       </div>
     </div>
+
+    <InstructorProfileModal :open="profileOpen" @close="profileOpen = false" />
   </header>
 </template>

@@ -8,6 +8,10 @@ export interface Me {
   username: string
   full_name: string
   academic_title: string | null
+  gender: string
+  date_of_birth: string
+  phone: string
+  email: string
   department: string
   is_admin: boolean
 }

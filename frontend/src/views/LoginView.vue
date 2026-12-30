@@ -39,25 +39,25 @@ async function handleSubmit() {
         <div class="bg-white p-1 shadow-lg"><LogoMark :size="72" /></div>
         <div>
           <div class="text-sm font-medium tracking-[0.18em] text-white/75 uppercase">Đại học Bách khoa Hà Nội</div>
-          <div class="text-2xl font-bold">HUSTAttend</div>
+          
         </div>
       </div>
       <div class="relative mt-10 hidden lg:block">
         <h1 class="text-4xl leading-tight font-bold">Hệ thống điểm danh<br />dành cho giảng viên</h1>
         <ul class="mt-8 space-y-3 text-[15px] text-white/90">
-          <li class="flex gap-3"><span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-yellow-300" />Xem thời khóa biểu theo lịch hoặc theo danh sách lớp học</li>
-          <li class="flex gap-3"><span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-yellow-300" />Theo dõi và chỉnh sửa kết quả điểm danh từng buổi học</li>
-          <li class="flex gap-3"><span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-yellow-300" />Mở mã QR check-out trong 5 phút cuối buổi học</li>
+          <li class="flex gap-3"><span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-yellow-300" />Xem thời khóa biểu</li>
+          <li class="flex gap-3"><span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-yellow-300" />Quản lý điểm danh</li>
+          <li class="flex gap-3"><span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-yellow-300" />QR check-out cuối giờ học</li>
         </ul>
       </div>
-      <div class="relative mt-8 hidden text-sm text-white/60 lg:block">Hỗ trợ kỹ thuật: liên hệ quản trị viên của khoa</div>
+      
     </section>
 
     <!-- Form đăng nhập -->
     <main class="flex flex-1 items-center justify-center px-4 py-10 sm:px-6">
       <form class="w-full max-w-md rounded-2xl bg-white p-7 shadow-xl ring-1 ring-slate-200 sm:p-9" @submit.prevent="handleSubmit">
         <h2 class="text-2xl font-bold text-slate-800">Đăng nhập</h2>
-        <p class="mt-1 text-sm text-slate-500">Dành cho tài khoản giảng viên</p>
+        <p class="mt-1 text-sm text-slate-500">Dành cho giảng viên</p>
 
         <label class="mt-7 block">
           <span class="mb-1.5 block text-sm font-semibold text-slate-700">Mã cán bộ</span>

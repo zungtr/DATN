@@ -44,6 +44,10 @@ def get_me(current_user: User = Depends(get_current_user)):
         username=current_user.username,
         full_name=instructor.full_name,
         academic_title=instructor.academic_title,
+        gender=instructor.gender,
+        date_of_birth=instructor.date_of_birth,
+        phone=instructor.phone,
+        email=instructor.email,
         department=instructor.department,
         is_admin=current_user.is_admin,
     )

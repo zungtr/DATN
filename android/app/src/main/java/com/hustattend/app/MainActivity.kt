@@ -1,16 +1,12 @@
 package com.hustattend.app
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import java.time.Instant
@@ -33,22 +29,11 @@ class MainActivity : AppCompatActivity() {
     // Handler giúp hẹn "1 giây nữa chạy đoạn code này" trên luồng giao diện
     private val handler = Handler(Looper.getMainLooper())
 
-    // Xin quyền hiện thông báo (Android 13 trở lên). Người dùng chọn xong thì không cần làm gì thêm.
-    private val askNotificationPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         setupSystemBars(this)
         setupBottomBar(this, "home")
-
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            askNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
 
         // Bấm 2 ô check-in / check-out
         findViewById<View>(R.id.tile_check_in).setOnClickListener {
@@ -104,8 +89,6 @@ class MainActivity : AppCompatActivity() {
                     allLessons = timetable.lessons
                     isLoaded = true
                     showClockAndLesson()
-                    // Hẹn giờ thông báo khi mở check-in / check-out
-                    scheduleLessonAlarms(this, timetable.lessons)
                 }
             } catch (e: Exception) {
                 runOnUiThread {

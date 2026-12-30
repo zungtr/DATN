@@ -83,7 +83,6 @@ class LeaveActivity : AppCompatActivity() {
                     message = "Đã lưu đơn xin nghỉ"
                 } else {
                     Api.requestLeave(classCode, lessonDate, reason, evidenceUrl)
-                    cancelLessonAlarms(this, classCode, lessonDate)
                     message = "Đã gửi đơn xin nghỉ"
                 }
                 runOnUiThread {

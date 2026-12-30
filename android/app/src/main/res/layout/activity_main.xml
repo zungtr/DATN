@@ -74,13 +74,6 @@
                             android:textColor="@color/white"
                             android:textSize="14sp" />
                     </LinearLayout>
-
-                    <ImageView
-                        android:layout_width="28dp"
-                        android:layout_height="28dp"
-                        android:layout_marginStart="8dp"
-                        android:contentDescription="Thông báo"
-                        android:src="@drawable/ic_bell" />
                 </LinearLayout>
             </LinearLayout>
 

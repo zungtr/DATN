@@ -44,6 +44,10 @@ def test_login(client, data):
 
     me = client.get("/api/auth/me", headers=login(client, "ADMIN")).json()
     assert me["is_admin"] is True and me["full_name"] == "Giảng viên ADMIN"
+    assert me["gender"] == "Nam"
+    assert me["date_of_birth"] == "1985-01-01"
+    assert me["phone"] == "0900000000"
+    assert me["email"] == "admin@example.edu.vn"
 
 
 # ---------------- Thời khóa biểu ----------------

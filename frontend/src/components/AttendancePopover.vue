@@ -52,7 +52,7 @@ const recorderText = computed(() => {
         <p v-if="row.status === null" class="text-slate-500">Sinh viên chưa điểm danh buổi này.</p>
 
         <dl v-else-if="row.status === 'EXCUSED'" class="grid grid-cols-[110px_1fr] gap-x-2 gap-y-1.5">
-          <template v-if="info">
+          <template v-if="info && !info.updated_by_name">
             <dt class="text-slate-500">Thời gian gửi</dt>
             <dd class="font-medium text-slate-800">{{ formatDateTime(info.recorded_at) }}</dd>
           </template>
